@@ -369,12 +369,12 @@ model LegalParameters {
 model Employer {
   id                Int          @id @default(1) @db.SmallInt
   ruc               String       @db.Char(11)
-  legalName         String       @map("legal_name") @db.Char(100)
-  address           String       @db.Char(60)
-  legalRepName      String       @map("legal_rep_name") @db.Char(150)
+  legalName         String       @map("legal_name") @db.VarChar(200)
+  address           String       @db.VarChar(300)
+  legalRepName      String       @map("legal_rep_name") @db.VarChar(150)
   legalRepDocType   DocumentType @map("legal_rep_doc_type")
-  legalRepDocNumber String       @map("legal_rep_doc_number") @db.Char(12)
-  updatedAt         DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  legalRepDocNumber String       @map("legal_rep_doc_number") @db.VarChar(12)
+  updatedAt         DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("employer")
 }

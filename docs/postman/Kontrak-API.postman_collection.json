@@ -139,6 +139,22 @@
     {
       "key": "contractEmployees",
       "value": ""
+    },
+    {
+      "key": "employerOriginalBody",
+      "value": ""
+    },
+    {
+      "key": "employerReadBody",
+      "value": ""
+    },
+    {
+      "key": "employerReadUpdatedAt",
+      "value": ""
+    },
+    {
+      "key": "employerEditedUpdatedAt",
+      "value": ""
     }
   ],
   "item": [
@@ -5527,6 +5543,1109 @@
               ],
               "protocolProfileBehavior": {
                 "disableBodyPruning": true
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "9. Organización · empleador (US-031)",
+      "description": "GET y PUT /api/organization/employer (US-031). Ejecuta antes la carpeta 1. Auth.\n\nEl empleador es una sola fila. El primer request guarda los datos actuales y el último los restaura, así que la carpeta se puede ejecutar muchas veces. Si una corrida se corta a la mitad, ejecuta solo el último request («200 · restaura los datos originales»).\n\nNo se puede probar desde Postman (va en los e2e): el 404 cuando falta la fila y la fila de audit_logs con solo los campos que cambiaron. Para ver la auditoría:\nSELECT action, old_values, new_values, created_at FROM audit_logs WHERE entity_type = 'employer' ORDER BY created_at DESC LIMIT 5;",
+      "item": [
+        {
+          "name": "200 · HR_ADMIN lee los datos del empleador",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/employer",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Guarda los datos actuales: el último request de la carpeta los restaura."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "  const data = pm.response.json().data;",
+                  "  pm.test('trae los seis campos y updatedAt', () => {",
+                  "    pm.expect(data).to.have.all.keys('ruc', 'legalName', 'address', 'legalRepName', 'legalRepDocType', 'legalRepDocNumber', 'updatedAt');",
+                  "    pm.expect(data.ruc).to.match(/^\\d{11}$/);",
+                  "  });",
+                  "  if (pm.response.code === 200) {",
+                  "    const { updatedAt, ...body } = data;",
+                  "    // Lo que hay ahora: los 403 y 422 de abajo no deben cambiarlo.",
+                  "    pm.collectionVariables.set('employerReadBody', JSON.stringify(body));",
+                  "    pm.collectionVariables.set('employerReadUpdatedAt', updatedAt);",
+                  "    // Lo que se restaura al final. Si quedaron los datos de prueba de una",
+                  "    // corrida cortada, se conservan los originales guardados antes.",
+                  "    const quedoPrueba = body.legalName === 'EMPRESA DE PRUEBA POSTMAN S.A.C.' && pm.collectionVariables.get('employerOriginalBody');",
+                  "    if (!quedoPrueba) pm.collectionVariables.set('employerOriginalBody', JSON.stringify(body, null, 2));",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · HR_ANALYST lee (tiene organizacion:leer)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/employer",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAnalystToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "  pm.test('ve los mismos datos', () => {",
+                  "    const { updatedAt, ...data } = pm.response.json().data;",
+                  "    pm.expect(data).to.eql(JSON.parse(pm.collectionVariables.get('employerReadBody')));",
+                  "    pm.expect(updatedAt).to.eql(pm.collectionVariables.get('employerReadUpdatedAt'));",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · MANAGER lee (tiene organizacion:leer)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/employer",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{managerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "  pm.test('ve los mismos datos', () => {",
+                  "    const { updatedAt, ...data } = pm.response.json().data;",
+                  "    pm.expect(data).to.eql(JSON.parse(pm.collectionVariables.get('employerReadBody')));",
+                  "    pm.expect(updatedAt).to.eql(pm.collectionVariables.get('employerReadUpdatedAt'));",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "403 · EMPLOYEE no tiene organizacion:leer",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/employer",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employeeToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 403', () => pm.response.to.have.status(403));",
+                  "  pm.test('code FORBIDDEN', () => pm.expect(pm.response.json().code).to.eql('FORBIDDEN'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "401 · GET sin token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/employer",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 401', () => pm.response.to.have.status(401));",
+                  "  pm.test('code UNAUTHORIZED', () => pm.expect(pm.response.json().code).to.eql('UNAUTHORIZED'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "403 · HR_ANALYST no tiene organizacion:editar",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/employer",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAnalystToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ruc\": \"20131312955\",\n  \"legalName\": \"EMPRESA DE PRUEBA POSTMAN S.A.C.\",\n  \"address\": \"Av. Prueba 123, Miraflores, Lima\",\n  \"legalRepName\": \"Representante De Prueba\",\n  \"legalRepDocType\": \"DNI\",\n  \"legalRepDocNumber\": \"12345678\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 403', () => pm.response.to.have.status(403));",
+                  "  pm.test('code FORBIDDEN', () => pm.expect(pm.response.json().code).to.eql('FORBIDDEN'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "403 · MANAGER no tiene organizacion:editar",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/employer",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{managerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ruc\": \"20131312955\",\n  \"legalName\": \"EMPRESA DE PRUEBA POSTMAN S.A.C.\",\n  \"address\": \"Av. Prueba 123, Miraflores, Lima\",\n  \"legalRepName\": \"Representante De Prueba\",\n  \"legalRepDocType\": \"DNI\",\n  \"legalRepDocNumber\": \"12345678\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 403', () => pm.response.to.have.status(403));",
+                  "  pm.test('code FORBIDDEN', () => pm.expect(pm.response.json().code).to.eql('FORBIDDEN'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "403 · EMPLOYEE no tiene organizacion:editar",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/employer",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employeeToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ruc\": \"20131312955\",\n  \"legalName\": \"EMPRESA DE PRUEBA POSTMAN S.A.C.\",\n  \"address\": \"Av. Prueba 123, Miraflores, Lima\",\n  \"legalRepName\": \"Representante De Prueba\",\n  \"legalRepDocType\": \"DNI\",\n  \"legalRepDocNumber\": \"12345678\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 403', () => pm.response.to.have.status(403));",
+                  "  pm.test('code FORBIDDEN', () => pm.expect(pm.response.json().code).to.eql('FORBIDDEN'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "401 · PUT sin token",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/employer",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ruc\": \"20131312955\",\n  \"legalName\": \"EMPRESA DE PRUEBA POSTMAN S.A.C.\",\n  \"address\": \"Av. Prueba 123, Miraflores, Lima\",\n  \"legalRepName\": \"Representante De Prueba\",\n  \"legalRepDocType\": \"DNI\",\n  \"legalRepDocNumber\": \"12345678\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 401', () => pm.response.to.have.status(401));",
+                  "  pm.test('code UNAUTHORIZED', () => pm.expect(pm.response.json().code).to.eql('UNAUTHORIZED'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "422 · RUC con dígito verificador inválido",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/employer",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ruc\": \"20131312956\",\n  \"legalName\": \"EMPRESA DE PRUEBA POSTMAN S.A.C.\",\n  \"address\": \"Av. Prueba 123, Miraflores, Lima\",\n  \"legalRepName\": \"Representante De Prueba\",\n  \"legalRepDocType\": \"DNI\",\n  \"legalRepDocNumber\": \"12345678\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "20131312955 es válido; con el último dígito en 6 deja de serlo."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 422', () => pm.response.to.have.status(422));",
+                  "  pm.test('error en ruc', () => {",
+                  "    const errors = pm.response.json().errors || [];",
+                  "    const error = errors.find((e) => e.field === 'ruc');",
+                  "    pm.expect(error, 'no hay error para ruc: ' + pm.response.text()).to.exist;",
+                  "    pm.expect(error.message).to.eql(\"El RUC debe tener 11 dígitos y un dígito verificador válido\");",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "422 · RUC de 10 dígitos",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/employer",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ruc\": \"2013131295\",\n  \"legalName\": \"EMPRESA DE PRUEBA POSTMAN S.A.C.\",\n  \"address\": \"Av. Prueba 123, Miraflores, Lima\",\n  \"legalRepName\": \"Representante De Prueba\",\n  \"legalRepDocType\": \"DNI\",\n  \"legalRepDocNumber\": \"12345678\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 422', () => pm.response.to.have.status(422));",
+                  "  pm.test('error en ruc', () => {",
+                  "    const errors = pm.response.json().errors || [];",
+                  "    const error = errors.find((e) => e.field === 'ruc');",
+                  "    pm.expect(error, 'no hay error para ruc: ' + pm.response.text()).to.exist;",
+                  "    pm.expect(error.message).to.eql(\"El RUC debe tener 11 dígitos y un dígito verificador válido\");",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "422 · falta un campo: PUT reemplaza todo",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/employer",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ruc\": \"20131312955\",\n  \"legalName\": \"EMPRESA DE PRUEBA POSTMAN S.A.C.\",\n  \"legalRepName\": \"Representante De Prueba\",\n  \"legalRepDocType\": \"DNI\",\n  \"legalRepDocNumber\": \"12345678\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 422', () => pm.response.to.have.status(422));",
+                  "  pm.test('error en address', () => {",
+                  "    const errors = pm.response.json().errors || [];",
+                  "    const error = errors.find((e) => e.field === 'address');",
+                  "    pm.expect(error, 'no hay error para address: ' + pm.response.text()).to.exist;",
+                  "    pm.expect(error.message).to.eql(\"Es obligatorio\");",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "422 · cuerpo vacío: lista los seis campos",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/employer",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 422', () => pm.response.to.have.status(422));",
+                  "  pm.test('un error por cada campo obligatorio', () => {",
+                  "    const fields = (pm.response.json().errors || []).map((e) => e.field);",
+                  "    ['ruc', 'legalName', 'address', 'legalRepName', 'legalRepDocType', 'legalRepDocNumber'].forEach((field) => {",
+                  "      pm.expect(fields, 'falta ' + field).to.include(field);",
+                  "    });",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "422 · campo que no existe",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/employer",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ruc\": \"20131312955\",\n  \"legalName\": \"EMPRESA DE PRUEBA POSTMAN S.A.C.\",\n  \"address\": \"Av. Prueba 123, Miraflores, Lima\",\n  \"legalRepName\": \"Representante De Prueba\",\n  \"legalRepDocType\": \"DNI\",\n  \"legalRepDocNumber\": \"12345678\",\n  \"telefono\": \"999888777\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Schema estricto: un campo desconocido no se ignora en silencio."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 422', () => pm.response.to.have.status(422));",
+                  "  pm.test('nombra el campo rechazado', () => {",
+                  "    const message = pm.response.json().errors.map((e) => e.message).join(' ');",
+                  "    pm.expect(message).to.include('\"telefono\"');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "422 · razón social con solo espacios",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/employer",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ruc\": \"20131312955\",\n  \"legalName\": \"   \",\n  \"address\": \"Av. Prueba 123, Miraflores, Lima\",\n  \"legalRepName\": \"Representante De Prueba\",\n  \"legalRepDocType\": \"DNI\",\n  \"legalRepDocNumber\": \"12345678\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 422', () => pm.response.to.have.status(422));",
+                  "  pm.test('error en legalName', () => {",
+                  "    const errors = pm.response.json().errors || [];",
+                  "    const error = errors.find((e) => e.field === 'legalName');",
+                  "    pm.expect(error, 'no hay error para legalName: ' + pm.response.text()).to.exist;",
+                  "    pm.expect(error.message).to.eql(\"Es obligatorio\");",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "422 · razón social de más de 200 caracteres",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/employer",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ruc\": \"20131312955\",\n  \"legalName\": \"{{legalNameLargo}}\",\n  \"address\": \"Av. Prueba 123, Miraflores, Lima\",\n  \"legalRepName\": \"Representante De Prueba\",\n  \"legalRepDocType\": \"DNI\",\n  \"legalRepDocNumber\": \"12345678\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.variables.set('legalNameLargo', 'A'.repeat(201));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 422', () => pm.response.to.have.status(422));",
+                  "  pm.test('error en legalName', () => {",
+                  "    const errors = pm.response.json().errors || [];",
+                  "    const error = errors.find((e) => e.field === 'legalName');",
+                  "    pm.expect(error, 'no hay error para legalName: ' + pm.response.text()).to.exist;",
+                  "    pm.expect(error.message).to.eql(\"Máximo 200 caracteres\");",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "422 · tipo de documento no permitido",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/employer",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ruc\": \"20131312955\",\n  \"legalName\": \"EMPRESA DE PRUEBA POSTMAN S.A.C.\",\n  \"address\": \"Av. Prueba 123, Miraflores, Lima\",\n  \"legalRepName\": \"Representante De Prueba\",\n  \"legalRepDocType\": \"PASAPORTE\",\n  \"legalRepDocNumber\": \"AB1234567\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "El enum document_type tiene PASAPORTE y PTP, pero el representante legal solo puede ser DNI o CE."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 422', () => pm.response.to.have.status(422));",
+                  "  pm.test('error en legalRepDocType', () => {",
+                  "    const errors = pm.response.json().errors || [];",
+                  "    const error = errors.find((e) => e.field === 'legalRepDocType');",
+                  "    pm.expect(error, 'no hay error para legalRepDocType: ' + pm.response.text()).to.exist;",
+                  "    pm.expect(error.message).to.eql(\"Debe ser DNI o CE\");",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "422 · DNI del representante con 7 dígitos",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/employer",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ruc\": \"20131312955\",\n  \"legalName\": \"EMPRESA DE PRUEBA POSTMAN S.A.C.\",\n  \"address\": \"Av. Prueba 123, Miraflores, Lima\",\n  \"legalRepName\": \"Representante De Prueba\",\n  \"legalRepDocType\": \"DNI\",\n  \"legalRepDocNumber\": \"1234567\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 422', () => pm.response.to.have.status(422));",
+                  "  pm.test('error en legalRepDocNumber', () => {",
+                  "    const errors = pm.response.json().errors || [];",
+                  "    const error = errors.find((e) => e.field === 'legalRepDocNumber');",
+                  "    pm.expect(error, 'no hay error para legalRepDocNumber: ' + pm.response.text()).to.exist;",
+                  "    pm.expect(error.message).to.eql(\"El DNI debe tener exactamente 8 dígitos\");",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "422 · CE del representante con 8 caracteres",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/employer",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ruc\": \"20131312955\",\n  \"legalName\": \"EMPRESA DE PRUEBA POSTMAN S.A.C.\",\n  \"address\": \"Av. Prueba 123, Miraflores, Lima\",\n  \"legalRepName\": \"Representante De Prueba\",\n  \"legalRepDocType\": \"CE\",\n  \"legalRepDocNumber\": \"12345678\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 422', () => pm.response.to.have.status(422));",
+                  "  pm.test('error en legalRepDocNumber', () => {",
+                  "    const errors = pm.response.json().errors || [];",
+                  "    const error = errors.find((e) => e.field === 'legalRepDocNumber');",
+                  "    pm.expect(error, 'no hay error para legalRepDocNumber: ' + pm.response.text()).to.exist;",
+                  "    pm.expect(error.message).to.eql(\"El CE debe tener entre 9 y 12 caracteres alfanuméricos\");",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · después de los 403 y 422 los datos siguen iguales",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/employer",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "  pm.test('mismos datos y mismo updatedAt', () => {",
+                  "    const { updatedAt, ...data } = pm.response.json().data;",
+                  "    pm.expect(data).to.eql(JSON.parse(pm.collectionVariables.get('employerReadBody')));",
+                  "    pm.expect(updatedAt).to.eql(pm.collectionVariables.get('employerReadUpdatedAt'));",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · HR_ADMIN edita: recorta textos y normaliza el documento",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/employer",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ruc\": \"20131312955\",\n  \"legalName\": \"  EMPRESA DE PRUEBA POSTMAN S.A.C.  \",\n  \"address\": \"Av. Prueba 123, Miraflores, Lima\",\n  \"legalRepName\": \"Representante De Prueba\",\n  \"legalRepDocType\": \"CE\",\n  \"legalRepDocNumber\": \" 00a 123456 \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Los textos se guardan sin espacios a los lados y el documento sin espacios y en mayúsculas: \" 00a 123456 \" queda \"00A123456\"."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "  pm.test('mensaje de éxito', () => pm.expect(pm.response.json().message).to.eql('Se actualizaron los datos del empleador'));",
+                  "  pm.test('guardó los datos normalizados', () => {",
+                  "    const { updatedAt, ...data } = pm.response.json().data;",
+                  "    pm.expect(data).to.eql({\"ruc\": \"20131312955\", \"legalName\": \"EMPRESA DE PRUEBA POSTMAN S.A.C.\", \"address\": \"Av. Prueba 123, Miraflores, Lima\", \"legalRepName\": \"Representante De Prueba\", \"legalRepDocType\": \"CE\", \"legalRepDocNumber\": \"00A123456\"});",
+                  "  });",
+                  "  if (pm.response.code === 200) pm.collectionVariables.set('employerEditedUpdatedAt', pm.response.json().data.updatedAt);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · HR_ANALYST ve los datos guardados",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/employer",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAnalystToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "  pm.test('ve lo que guardó HR_ADMIN', () => {",
+                  "    const { updatedAt, ...data } = pm.response.json().data;",
+                  "    pm.expect(data).to.eql({\"ruc\": \"20131312955\", \"legalName\": \"EMPRESA DE PRUEBA POSTMAN S.A.C.\", \"address\": \"Av. Prueba 123, Miraflores, Lima\", \"legalRepName\": \"Representante De Prueba\", \"legalRepDocType\": \"CE\", \"legalRepDocNumber\": \"00A123456\"});",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · los mismos datos no escriben nada",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/employer",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ruc\": \"20131312955\",\n  \"legalName\": \"EMPRESA DE PRUEBA POSTMAN S.A.C.\",\n  \"address\": \"Av. Prueba 123, Miraflores, Lima\",\n  \"legalRepName\": \"Representante De Prueba\",\n  \"legalRepDocType\": \"CE\",\n  \"legalRepDocNumber\": \"00A123456\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Sin cambios no hay UPDATE ni fila en audit_logs, así que updatedAt queda igual."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "  pm.test('no escribió: updatedAt no cambió', () => {",
+                  "    pm.expect(pm.response.json().data.updatedAt).to.eql(pm.collectionVariables.get('employerEditedUpdatedAt'));",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · restaura los datos originales",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/employer",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{employerOriginalBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Vuelve a poner lo que leyó el primer request. Si una corrida se corta a la mitad, ejecuta solo este."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "  pm.test('volvieron los datos del primer request', () => {",
+                  "    const { updatedAt, ...data } = pm.response.json().data;",
+                  "    pm.expect(data).to.eql(JSON.parse(pm.collectionVariables.get('employerOriginalBody')));",
+                  "  });",
+                  "}"
+                ]
               }
             }
           ]
