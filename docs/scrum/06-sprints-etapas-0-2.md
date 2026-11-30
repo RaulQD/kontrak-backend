@@ -501,10 +501,10 @@ Total: 88 puntos. Etapa 0: 12. Etapa 1: 37. Etapa 2: 39.
 - El listado es paginado. Toda mutación audita.
 
 **Definición de Hecho**
-- [ ] e2e de alta, edición, anulación, 409, 422 y permisos.
-- [ ] Auditoría verificada por e2e en las tres mutaciones.
-- [ ] `docs/api/organization.md` actualizado con sedes.
-- [ ] PR revisado y mergeado a `develop`, con `lint`, `type-check`, tests, `depcruise` y e2e en verde.
+- [x] e2e de alta, edición, anulación, 409, 422 y permisos.
+- [x] Auditoría verificada por e2e en las tres mutaciones.
+- [x] `docs/api/organization.md` actualizado con sedes.
+- [x] PR revisado y mergeado a `develop`, con `lint`, `type-check`, tests, `depcruise` y e2e en verde.
 
 ### US-029 · Catálogo de ubigeo en cascada
 
