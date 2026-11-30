@@ -7,7 +7,6 @@ import { GetBranchUseCase } from './branches/application/use-case/get-branch.use
 import { ListBranchesUseCase } from './branches/application/use-case/list-branch.use-case';
 import { UpdateBranchUseCase } from './branches/application/use-case/update-branch.use-case';
 import { PrismaBranchRepository } from './branches/infrastructure/persistence/repository/branches.repository';
-import { PrismaUbigeoReader } from './branches/infrastructure/persistence/repository/prisma-ubigeo.reader';
 import { BranchController } from './branches/presentation/controller/branch.controller';
 import { BranchRouter } from './branches/presentation/routes/branch.routes';
 import type { EmployerOutput } from './employer/application/dto/employer.dto';
@@ -16,6 +15,12 @@ import { UpdateEmployerUseCase } from './employer/application/use-case/update-em
 import { PrismaEmployerRepository } from './employer/infrastructure/persistence/repository/employer.repository';
 import { EmployerController } from './employer/presentation/controllers/employer.controller';
 import { EmployerRouter } from './employer/presentation/routes/employer.routes';
+import { ListDepartmentsUseCase } from './ubigeo/application/use-case/list-departments.use-case';
+import { ListDistrictsUseCase } from './ubigeo/application/use-case/list-districts.use-case';
+import { ListProvincesUseCase } from './ubigeo/application/use-case/list-provinces.use-case';
+import { UbigeoController } from './ubigeo/presentation/controller/ubigeo.controller';
+import { UbigeoRouter } from './ubigeo/presentation/routes/ubigeo.routes';
+import { PrismaUbigeoRepository } from './ubigeo/infrastructure/pertenence/repository/prisma-ubigeo.repository';
 
 // Composition root de organization: el único archivo que otros módulos (y
 // app.ts) importan. Cada submódulo arma su router; aquí se montan juntos.
@@ -30,21 +35,30 @@ const employerRouter = EmployerRouter(
   ),
 );
 
+// Catálogo de ubigeo (US-029). Las sedes lo usan para validar ubigeoId.
+const ubigeoCatalog = new PrismaUbigeoRepository(prisma);
+const ubigeoRouter = UbigeoRouter(
+  new UbigeoController(
+    new ListDepartmentsUseCase(ubigeoCatalog),
+    new ListProvincesUseCase(ubigeoCatalog),
+    new ListDistrictsUseCase(ubigeoCatalog),
+  ),
+);
+
 // Sedes (US-033)
 const branchRepository = new PrismaBranchRepository(prisma);
-const ubigeoReader = new PrismaUbigeoReader(prisma);
 const branchRouter = BranchRouter(
   new BranchController(
     new ListBranchesUseCase(branchRepository),
     new GetBranchUseCase(branchRepository),
     new CreateBranchUseCase(
       branchRepository,
-      ubigeoReader,
+      ubigeoCatalog,
       currentAuditContext,
     ),
     new UpdateBranchUseCase(
       branchRepository,
-      ubigeoReader,
+      ubigeoCatalog,
       currentAuditContext,
     ),
     new DeleteBranchUseCase(branchRepository, currentAuditContext),
@@ -55,6 +69,7 @@ const branchRouter = BranchRouter(
 export const organizationRouter: Router = Router();
 organizationRouter.use('/employer', employerRouter);
 organizationRouter.use('/branches', branchRouter);
+organizationRouter.use('/ubigeo', ubigeoRouter);
 
 /**
  * Lectura del empleador para otros módulos (por ejemplo, los contratos de

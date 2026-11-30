@@ -187,6 +187,14 @@
     {
       "key": "branchUpdatedAtB",
       "value": ""
+    },
+    {
+      "key": "ubigeoDepartmentId",
+      "value": ""
+    },
+    {
+      "key": "ubigeoProvinceId",
+      "value": ""
     }
   ],
   "item": [
@@ -7683,6 +7691,421 @@
                 "exec": [
                   "{",
                   "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "11. Organización · ubigeo (US-029)",
+      "description": "Catálogo de ubigeo en cascada (US-029): departamento → provincia → distrito. Ejecuta antes la carpeta 1. Auth.\n\nSolo lectura: no crea ni modifica nada. Usa el usuario EMPLOYEE, que no tiene permisos de organización, para probar que basta con estar autenticado.\n\nLos tres primeros requests recorren la cascada como un formulario: eligen Lima en departamentos, luego la provincia de Lima, y piden sus distritos (las variables ubigeoDepartmentId y ubigeoProvinceId pasan el código de un request al siguiente).",
+      "item": [
+        {
+          "name": "200 · EMPLOYEE lista los departamentos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/ubigeo/departments",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employeeToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "EMPLOYEE no tiene ningún permiso de organización: el catálogo solo pide estar autenticado. Guarda el código de Lima para el siguiente request."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "  const data = pm.response.json().data;",
+                  "  pm.test('los 25 departamentos', () => pm.expect(data).to.have.length(25));",
+                  "  pm.test('orden en español: ÁNCASH después de AMAZONAS', () => {",
+                  "    pm.expect(data.slice(0, 3).map((d) => d.name)).to.eql(['AMAZONAS', 'ÁNCASH', 'APURÍMAC']);",
+                  "    pm.expect(data[24]).to.eql({ id: '25', name: 'UCAYALI' });",
+                  "  });",
+                  "  pm.test('el navegador puede guardarlo un día', () => {",
+                  "    pm.expect(pm.response.headers.get('Cache-Control')).to.eql('private, max-age=86400');",
+                  "  });",
+                  "  // El formulario elige un departamento: aquí, Lima.",
+                  "  const lima = data.find((d) => d.name === 'LIMA');",
+                  "  pm.test('Lima tiene el código 15', () => pm.expect(lima && lima.id).to.eql('15'));",
+                  "  if (lima) pm.collectionVariables.set('ubigeoDepartmentId', lima.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · provincias del departamento elegido",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/ubigeo/departments/{{ubigeoDepartmentId}}/provinces",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employeeToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Se ordena por nombre, no por código: LIMA (1501) sale en octavo lugar. Guarda el código de la provincia de Lima."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "  const data = pm.response.json().data;",
+                  "  pm.test('las 10 provincias de Lima, por nombre', () => {",
+                  "    pm.expect(data.map((p) => p.name)).to.eql(['BARRANCA', 'CAJATAMBO', 'CANTA', 'CAÑETE', 'HUARAL', 'HUAROCHIRÍ', 'HUAURA', 'LIMA', 'OYÓN', 'YAUYOS']);",
+                  "  });",
+                  "  pm.test('todas empiezan con el código del departamento', () => {",
+                  "    data.forEach((p) => pm.expect(p.id).to.match(/^15\\d{2}$/));",
+                  "  });",
+                  "  pm.test('el navegador puede guardarlo un día', () => {",
+                  "    pm.expect(pm.response.headers.get('Cache-Control')).to.eql('private, max-age=86400');",
+                  "  });",
+                  "  const lima = data.find((p) => p.name === 'LIMA');",
+                  "  if (lima) pm.collectionVariables.set('ubigeoProvinceId', lima.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · distritos de la provincia elegida",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/ubigeo/provinces/{{ubigeoProvinceId}}/districts",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employeeToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "El id de 6 dígitos es el que el formulario envía como ubigeoId (por ejemplo, al crear una sede)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "  const data = pm.response.json().data;",
+                  "  pm.test('los 43 distritos de la provincia de Lima', () => pm.expect(data).to.have.length(43));",
+                  "  pm.test('ordenados por nombre: primero ANCÓN', () => pm.expect(data[0]).to.eql({ id: '150102', name: 'ANCÓN' }));",
+                  "  pm.test('incluye LIMA y MIRAFLORES', () => {",
+                  "    pm.expect(data).to.deep.include({ id: '150101', name: 'LIMA' });",
+                  "    pm.expect(data).to.deep.include({ id: '150122', name: 'MIRAFLORES' });",
+                  "  });",
+                  "  pm.test('el navegador puede guardarlo un día', () => {",
+                  "    pm.expect(pm.response.headers.get('Cache-Control')).to.eql('private, max-age=86400');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "404 · departamento que no existe",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/ubigeo/departments/99/provinces",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employeeToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 404', () => pm.response.to.have.status(404));",
+                  "  pm.test('code NOT_FOUND', () => pm.expect(pm.response.json().code).to.eql('NOT_FOUND'));",
+                  "  pm.test('mensaje', () => pm.expect(pm.response.json().message).to.eql('No existe el departamento 99'));",
+                  "  pm.test('el error no queda en la caché del navegador', () => {",
+                  "    pm.expect(pm.response.headers.get('Cache-Control')).to.not.eql('private, max-age=86400');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "404 · provincia que no existe",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/ubigeo/provinces/1599/districts",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employeeToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 404', () => pm.response.to.have.status(404));",
+                  "  pm.test('code NOT_FOUND', () => pm.expect(pm.response.json().code).to.eql('NOT_FOUND'));",
+                  "  pm.test('mensaje', () => pm.expect(pm.response.json().message).to.eql('No existe la provincia 1599'));",
+                  "  pm.test('el error no queda en la caché del navegador', () => {",
+                  "    pm.expect(pm.response.headers.get('Cache-Control')).to.not.eql('private, max-age=86400');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "422 · departamento con letras",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/ubigeo/departments/A1/provinces",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employeeToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 422', () => pm.response.to.have.status(422));",
+                  "  pm.test('error en departmentId', () => pm.expect(pm.response.json().errors).to.eql([{ field: 'departmentId', message: 'El departamento debe tener 2 dígitos' }]));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "422 · departamento de 3 dígitos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/ubigeo/departments/150/provinces",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employeeToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 422', () => pm.response.to.have.status(422));",
+                  "  pm.test('error en departmentId', () => pm.expect(pm.response.json().errors).to.eql([{ field: 'departmentId', message: 'El departamento debe tener 2 dígitos' }]));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "422 · provincia de 2 dígitos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/ubigeo/provinces/15/districts",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employeeToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 422', () => pm.response.to.have.status(422));",
+                  "  pm.test('error en provinceId', () => pm.expect(pm.response.json().errors).to.eql([{ field: 'provinceId', message: 'La provincia debe tener 4 dígitos' }]));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "422 · provincia de 5 dígitos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/ubigeo/provinces/15011/districts",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employeeToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 422', () => pm.response.to.have.status(422));",
+                  "  pm.test('error en provinceId', () => pm.expect(pm.response.json().errors).to.eql([{ field: 'provinceId', message: 'La provincia debe tener 4 dígitos' }]));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "401 · departamentos sin token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/ubigeo/departments",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 401', () => pm.response.to.have.status(401));",
+                  "  pm.test('code UNAUTHORIZED', () => pm.expect(pm.response.json().code).to.eql('UNAUTHORIZED'));",
+                  "  pm.test('mensaje', () => pm.expect(pm.response.json().message).to.eql('Token de acceso requerido'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "401 · provincias sin token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/ubigeo/departments/15/provinces",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 401', () => pm.response.to.have.status(401));",
+                  "  pm.test('code UNAUTHORIZED', () => pm.expect(pm.response.json().code).to.eql('UNAUTHORIZED'));",
+                  "  pm.test('mensaje', () => pm.expect(pm.response.json().message).to.eql('Token de acceso requerido'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "401 · distritos sin token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/ubigeo/provinces/1501/districts",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 401', () => pm.response.to.have.status(401));",
+                  "  pm.test('code UNAUTHORIZED', () => pm.expect(pm.response.json().code).to.eql('UNAUTHORIZED'));",
+                  "  pm.test('mensaje', () => pm.expect(pm.response.json().message).to.eql('Token de acceso requerido'));",
                   "}"
                 ]
               }
