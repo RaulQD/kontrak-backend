@@ -1,6 +1,6 @@
 # API de organización (`/api/organization`)
 
-Módulo `modules/organization`. Tiene dos submódulos: los datos del empleador (US-031) y las sedes (US-033). Divisiones y puestos llegan con US-034 y US-035.
+Módulo `modules/organization`. Tiene tres submódulos: los datos del empleador (US-031), las sedes (US-033) y el catálogo de ubigeo (US-029). Divisiones y puestos llegan con US-034 y US-035.
 
 Todas las rutas exigen `Authorization: Bearer <accessToken>` (se obtiene con `POST /api/auth/login`).
 
@@ -15,6 +15,9 @@ Todas las rutas exigen `Authorization: Bearer <accessToken>` (se obtiene con `PO
 | `POST /api/organization/branches` | `organizacion:crear` | 201 | 401 · 403 · 409 · 422 |
 | `PATCH /api/organization/branches/:id` | `organizacion:editar` | 200 | 401 · 403 · 404 · 409 · 422 |
 | `DELETE /api/organization/branches/:id` | `organizacion:anular` | 200 | 401 · 403 · 404 · 409 · 422 |
+| `GET /api/organization/ubigeo/departments` | — (solo login) | 200 | 401 |
+| `GET /api/organization/ubigeo/departments/:departmentId/provinces` | — (solo login) | 200 | 401 · 404 · 422 |
+| `GET /api/organization/ubigeo/provinces/:provinceId/districts` | — (solo login) | 200 | 401 · 404 · 422 |
 
 Qué puede hacer cada rol del seed:
 
@@ -24,6 +27,7 @@ Qué puede hacer cada rol del seed:
 | Crear sedes | `organizacion:crear` | ✓ | ✓ | — | — | — |
 | Editar el empleador y las sedes | `organizacion:editar` | ✓ | ✓ | — | — | — |
 | Anular sedes | `organizacion:anular` | ✓ | ✓ | — | — | — |
+| Consultar el catálogo de ubigeo | — (solo login) | ✓ | ✓ | ✓ | ✓ | ✓ |
 
 Sin token responde 401 (`"Token de acceso requerido"`). Sin el permiso responde 403, con un mensaje por permiso:
 
@@ -156,7 +160,7 @@ Cada `PUT` que cambia algo escribe una fila en `audit_logs` con `action = UPDATE
 | `code` | string | Obligatorio. Sin espacios a los lados y en mayúsculas; solo letras, dígitos y guiones; máximo 20 |
 | `name` | string | Obligatorio, máximo 200 caracteres |
 | `address` | string \| null | Opcional, máximo 300 caracteres. Solo la calle: la ubicación va en `ubigeoId` |
-| `ubigeoId` | string \| null | Opcional. Código INEI del distrito (6 dígitos); debe existir en el catálogo |
+| `ubigeoId` | string \| null | Opcional. Código INEI del distrito (6 dígitos); debe existir en el catálogo. El formulario lo elige con los tres selects del [catálogo de ubigeo](#catálogo-de-ubigeo-us-029) |
 | `kind` | `"PLAYA"` \| `"OFICINA"` | Por defecto `PLAYA` |
 | `sunatEstablishmentCode` | string \| null | Opcional. Código de establecimiento SUNAT, 4 dígitos |
 | `id`, `createdAt`, `updatedAt` | string | Solo respuesta |
@@ -342,6 +346,140 @@ Cada alta, edición y anulación escribe una fila en `audit_logs` en la misma tr
 
 ---
 
+## Catálogo de ubigeo (US-029)
+
+Tres listas para los selects en cascada de los formularios (sedes y, desde TASK-09, colaboradores): departamento → provincia → distrito. El formulario guarda solo el código del distrito en `ubigeoId`; la dirección (`address`) lleva solo la calle.
+
+### Reglas
+
+- **Basta con estar autenticado**: no pide ningún permiso, porque es el catálogo público del INEI y lo usan varios formularios. Cualquier rol del seed, incluido EMPLOYEE, puede leerlo.
+- **Los códigos son jerárquicos** (`DDPPdd`): el departamento son los 2 primeros dígitos del distrito y la provincia, los 4 primeros. La tabla `ubigeo` solo tiene filas de distrito; departamentos y provincias salen de esos prefijos.
+- **Orden alfabético en español**, calculado en la aplicación: no depende de la collation de la base. `ÁNCASH` va después de `AMAZONAS` y `CAÑETE` después de `CANTA`. Se ordena por nombre, no por código.
+- **Solo lectura**: lo carga el seed (`pnpm prisma db seed`) desde el archivo del INEI. No hay rutas para crear ni editar.
+- **Cache del navegador**: las respuestas 200 llevan `Cache-Control: private, max-age=86400` (un día; `private` porque piden login). Los errores no llevan esa cabecera.
+
+Cada elemento de las tres listas tiene la misma forma:
+
+| Campo | Tipo | Descripción |
+| --- | --- | --- |
+| `id` | string | Código INEI: 2 dígitos (departamento), 4 (provincia) o 6 (distrito) |
+| `name` | string | Nombre en mayúsculas, con tildes |
+
+Flujo del formulario:
+
+1. Al abrirlo, pide `GET /departments` y llena el primer select.
+2. Al elegir un departamento, pide sus provincias con el `id` del departamento y vacía los selects de provincia y distrito.
+3. Al elegir una provincia, pide sus distritos con el `id` de la provincia.
+4. Al guardar, envía el `id` del distrito como `ubigeoId`.
+
+Para editar un registro que ya tiene `ubigeoId`, el formulario saca el departamento y la provincia de los primeros 2 y 4 dígitos y pide las tres listas.
+
+### `GET /api/organization/ubigeo/departments`
+
+```http
+GET /api/organization/ubigeo/departments
+Authorization: Bearer <accessToken>
+```
+
+**200**: los 25 departamentos (recortado aquí):
+
+```json
+{
+  "success": true,
+  "message": "Success",
+  "data": [
+    { "id": "01", "name": "AMAZONAS" },
+    { "id": "02", "name": "ÁNCASH" },
+    { "id": "03", "name": "APURÍMAC" },
+    { "id": "04", "name": "AREQUIPA" }
+  ]
+}
+```
+
+El último es `{ "id": "25", "name": "UCAYALI" }`.
+
+### `GET /api/organization/ubigeo/departments/:departmentId/provinces`
+
+`departmentId`: 2 dígitos.
+
+```http
+GET /api/organization/ubigeo/departments/15/provinces
+Authorization: Bearer <accessToken>
+```
+
+**200**: las 10 provincias de Lima. `LIMA` (1501) no va primero, porque se ordena por nombre:
+
+```json
+{
+  "success": true,
+  "message": "Success",
+  "data": [
+    { "id": "1502", "name": "BARRANCA" },
+    { "id": "1503", "name": "CAJATAMBO" },
+    { "id": "1504", "name": "CANTA" },
+    { "id": "1505", "name": "CAÑETE" },
+    { "id": "1506", "name": "HUARAL" },
+    { "id": "1507", "name": "HUAROCHIRÍ" },
+    { "id": "1508", "name": "HUAURA" },
+    { "id": "1501", "name": "LIMA" },
+    { "id": "1509", "name": "OYÓN" },
+    { "id": "1510", "name": "YAUYOS" }
+  ]
+}
+```
+
+**404**: no hay ningún departamento con ese código.
+
+```json
+{ "success": false, "message": "No existe el departamento 99", "code": "NOT_FOUND" }
+```
+
+**422**: el código no tiene 2 dígitos (`A1`, `150`, `1`).
+
+```json
+{ "message": "Validation errors", "errors": [{ "field": "departmentId", "message": "El departamento debe tener 2 dígitos" }] }
+```
+
+### `GET /api/organization/ubigeo/provinces/:provinceId/districts`
+
+`provinceId`: 4 dígitos.
+
+```http
+GET /api/organization/ubigeo/provinces/1501/districts
+Authorization: Bearer <accessToken>
+```
+
+**200**: los 43 distritos de la provincia de Lima (recortado aquí):
+
+```json
+{
+  "success": true,
+  "message": "Success",
+  "data": [
+    { "id": "150102", "name": "ANCÓN" },
+    { "id": "150103", "name": "ATE" },
+    { "id": "150104", "name": "BARRANCO" },
+    { "id": "150105", "name": "BREÑA" }
+  ]
+}
+```
+
+`LIMA` (150101) aparece entre `LA VICTORIA` y `LINCE`.
+
+**404**: no hay ninguna provincia con ese código.
+
+```json
+{ "success": false, "message": "No existe la provincia 1599", "code": "NOT_FOUND" }
+```
+
+**422**: el código no tiene 4 dígitos (`15`, `15011`, `ABCD`).
+
+```json
+{ "message": "Validation errors", "errors": [{ "field": "provinceId", "message": "La provincia debe tener 4 dígitos" }] }
+```
+
+---
+
 ## Ver la auditoría
 
 ```sql
@@ -364,16 +502,21 @@ const employer = await readEmployer(); // EmployerOutput; lanza 404 si falta la 
 
 Las plantillas de contrato siguen con sus datos embebidos hasta US-012.
 
+Las sedes validan `ubigeoId` con el mismo repositorio de ubigeo que arma `index.ts`, no con una consulta propia. Colaboradores todavía tiene su propio lector de ubigeo; en TASK-09 pasará a usar el de `organization`.
+
 ## Pruebas
 
 - **Unitarias**:
   - `src/modules/organization/employer/**/*.test.ts`: el dígito verificador del RUC, la entidad y los dos casos de uso.
   - `src/modules/organization/branches/**/*.test.ts`: la entidad y los cinco casos de uso, con los fakes de `tests/helpers/branch-fakes.ts`.
+  - `src/modules/organization/ubigeo/**/*.test.ts`: el orden en español y los tres casos de uso, incluidos los dos 404.
 - **e2e**:
   - `tests/e2e/employer-table.e2e.test.ts`: la base rechaza una segunda fila de empleador.
   - `tests/e2e/organization.e2e.test.ts`: permisos, 422, auditoría y `PUT` sin cambios del empleador.
   - `tests/e2e/branches-table.e2e.test.ts`: la base rechaza un `kind` o un código SUNAT inválidos.
   - `tests/e2e/organization-branches.e2e.test.ts`: la matriz de permisos de las cinco rutas, alta, edición y anulación con su fila de auditoría, los 409 por código y por sede con contrato, los 422 y la paginación.
+  - `tests/e2e/organization-ubigeo.e2e.test.ts`: las tres listas con un usuario EMPLOYEE (conteos y orden), los 404, los 422, el 401 y la cabecera `Cache-Control`.
 - **Postman** (`docs/postman/Kontrak-API.postman_collection.json`): ejecuta antes la carpeta `1. Auth`.
   - `9. Organización · empleador (US-031)`: el primer request guarda los datos y el último los restaura.
   - `10. Organización · sedes (US-033)`: crea sedes con códigos únicos por corrida y al final las anula.
+  - `11. Organización · ubigeo (US-029)`: solo lectura; recorre la cascada Lima → Lima → distritos con el usuario EMPLOYEE.
