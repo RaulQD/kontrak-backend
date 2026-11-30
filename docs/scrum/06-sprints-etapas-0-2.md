@@ -53,7 +53,7 @@ Además, estas condiciones comunes aplican a todo ticket que toque código:
 | 1 | 16/11 – 27/11 | 0 | Las fronteras se verifican solas | TASK-01 a TASK-06 | 8 |
 | 2 | 30/11 – 11/12 | 0–1 | Plataforma HTTP y primera lectura de empleados | TASK-07, US-009a, US-020a | 7 |
 | 3 | 14/12 – 25/12 | 1 | Ficha del empleado completa y auditada | US-020b, TASK-08, US-004d, US-031 | 8 |
-| 4 | 28/12 – 08/01 | 1 | Estructura organizativa y vínculo con el empleado | US-033, US-035, TASK-09 | 8 |
+| 4 | 28/12 – 08/01 | 1 | Estructura organizativa y vínculo con el empleado | US-033, US-029, US-035, TASK-09 | 10 |
 | 5 | 11/01 – 22/01 | 1 | El jefe solo ve su división; cese con eventos | US-034, US-008b, US-022 | 8 |
 | 6 | 25/01 – 05/02 | 1 | **MVP-1:** empleados reales cargados | TASK-10, US-023, US-038 | 8 |
 | 7 | 08/02 – 19/02 | 2 | El legacy de contratos vive en un módulo | SPIKE-PDF, TASK-11, TASK-12 | 7 |
@@ -62,7 +62,7 @@ Además, estas condiciones comunes aplican a todo ticket que toque código:
 | 10 | 22/03 – 02/04 | 2 | Adendas, ingestión de OneDrive y legajo | US-015, US-014, US-017 | 8 |
 | 11 | 05/04 – 16/04 | 2 | **MVP-2:** PDF definitivo y alertas de vencimiento | US-012, US-082 | 8 |
 
-Total: 86 puntos. Etapa 0: 12. Etapa 1: 35. Etapa 2: 39.
+Total: 88 puntos. Etapa 0: 12. Etapa 1: 37. Etapa 2: 39.
 
 ---
 
@@ -464,19 +464,19 @@ Total: 86 puntos. Etapa 0: 12. Etapa 1: 35. Etapa 2: 39.
 - El seed carga los valores actuales desde la constante `EMPLOYER` de `prisma/seed.ts`.
 
 **Subtareas**
-- [ ] Migración de la tabla (PR propio).
-- [ ] Esqueleto del módulo `organization` con sus cuatro capas e `index.ts`.
-- [ ] Caso de uso de lectura y de actualización; e2e con matriz de permisos.
+- [x] Migración de la tabla (PR propio).
+- [x] Esqueleto del módulo `organization` con sus cuatro capas e `index.ts`.
+- [x] Caso de uso de lectura y de actualización; e2e con matriz de permisos.
 
 **Notas técnicas.** Las plantillas de contrato siguen usando sus valores embebidos hasta US-012.
 
 **Definición de Hecho**
-- [ ] Migración aplicada, con su reversa en el PR.
-- [ ] e2e con la matriz de permisos: leer, editar y sin permiso.
-- [ ] El seed carga la fila única.
-- [ ] `modules/organization/index.ts` expone el router y la lectura del empleador para otros módulos.
-- [ ] `docs/api/organization.md` creado.
-- [ ] PR revisado y mergeado a `develop`, con `lint`, `type-check`, tests, `depcruise` y e2e en verde.
+- [x] Migración aplicada, con su reversa en el PR.
+- [x] e2e con la matriz de permisos: leer, editar y sin permiso.
+- [x] El seed carga la fila única.
+- [x] `modules/organization/index.ts` expone el router y la lectura del empleador para otros módulos.
+- [x] `docs/api/organization.md` creado.
+- [x] PR revisado y mergeado a `develop`, con `lint`, `type-check`, tests, `depcruise` y e2e en verde.
 
 ---
 
@@ -494,7 +494,7 @@ Total: 86 puntos. Etapa 0: 12. Etapa 1: 35. Etapa 2: 39.
 **Descripción.** Como administrador, quiero gestionar las sedes con su código, ubicación y código de establecimiento SUNAT, para asignarlas a colaboradores y contratos.
 
 **Criterios de aceptación**
-- CRUD bajo `/api/organization/branches`, con `organizacion:leer` y `organizacion:editar`.
+- CRUD bajo `/api/organization/branches`. Leer pide `organizacion:leer`; crear, `organizacion:crear`; editar, `organizacion:editar`; anular, `organizacion:anular`.
 - Un `code` repetido responde 409.
 - `sunatEstablishmentCode`, si se envía, tiene 4 dígitos. `ubigeoId` debe existir. `kind` es `PLAYA` u `OFICINA`.
 - No se puede anular una sede con contratos o colaboradores asociados: responde 409.
@@ -504,6 +504,36 @@ Total: 86 puntos. Etapa 0: 12. Etapa 1: 35. Etapa 2: 39.
 - [ ] e2e de alta, edición, anulación, 409, 422 y permisos.
 - [ ] Auditoría verificada por e2e en las tres mutaciones.
 - [ ] `docs/api/organization.md` actualizado con sedes.
+- [ ] PR revisado y mergeado a `develop`, con `lint`, `type-check`, tests, `depcruise` y e2e en verde.
+
+### US-029 · Catálogo de ubigeo en cascada
+
+| Tipo | Épica | Prioridad | Pts | Componente | Depende de |
+|---|---|---|---|---|---|
+| Historia | EP-06 | Media | 2 | `modules/organization` | US-004d |
+
+**Descripción.** Como usuario de RR. HH., quiero elegir departamento, provincia y distrito en tres listas encadenadas al registrar una sede o un colaborador, para que la ubicación quede ligada al código INEI y no se escriba a mano.
+
+**Criterios de aceptación**
+- `GET /api/organization/ubigeo/departments` devuelve los 25 departamentos como `{ id, name }`, con `id` de 2 dígitos.
+- `GET /api/organization/ubigeo/departments/:departmentId/provinces` devuelve las provincias de ese departamento, con `id` de 4 dígitos.
+- `GET /api/organization/ubigeo/provinces/:provinceId/districts` devuelve los distritos de esa provincia, con `id` de 6 dígitos: es el valor que se envía como `ubigeoId`.
+- Las tres listas vienen ordenadas por nombre.
+- Un departamento o una provincia que no existe responde 404. Un id con otro formato responde 422.
+- Basta con estar autenticado: sin token responde 401. No pide un permiso propio, porque es un catálogo público del INEI que usan varios formularios.
+- Las respuestas llevan `Cache-Control: private, max-age=86400`: el catálogo cambia una vez al año.
+
+**Subtareas**
+- [ ] Puerto de lectura del catálogo y su adaptador Prisma en `organization`.
+- [ ] Tres casos de uso, schemas de los parámetros y rutas.
+- [ ] e2e de las tres rutas.
+
+**Notas técnicas.** No hay tablas nuevas. El código INEI es jerárquico (`DDPPdd`): el departamento y la provincia salen de los primeros 2 y 4 dígitos del `id` del distrito. En los 1,892 distritos de `prisma/data/DISTRITOS-INEI.csv` el código coincide con su departamento y su provincia. Lo elegido se guarda en `employees.ubigeo_id` y `branches.ubigeo_id` (solo el distrito); al editar, el front preselecciona las tres listas con esos prefijos. El `IUbigeoReader` de `employees` pasa a consumir `organization` en TASK-09.
+
+**Definición de Hecho**
+- [ ] e2e con los conteos del archivo fuente: 25 departamentos, 10 provincias en Lima (`15`) y 43 distritos en la provincia de Lima (`1501`).
+- [ ] e2e de 404, 422 y 401 en las tres rutas.
+- [ ] `docs/api/organization.md` actualizado con el catálogo.
 - [ ] PR revisado y mergeado a `develop`, con `lint`, `type-check`, tests, `depcruise` y e2e en verde.
 
 ### US-035 · Puestos con nivel de riesgo SCTR

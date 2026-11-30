@@ -38,9 +38,19 @@ export const PERMISSIONS = [
     description: 'Ver sedes, áreas, puestos',
   },
   {
+    code: 'organizacion:crear',
+    label: 'crear elementos de la estructura organizacional',
+    description: 'Crear sedes, áreas, puestos',
+  },
+  {
     code: 'organizacion:editar',
     label: 'editar la estructura organizacional',
-    description: 'Crear/editar estructura organizacional',
+    description: 'Editar estructura organizacional y datos del empleador',
+  },
+  {
+    code: 'organizacion:anular',
+    label: 'anular elementos de la estructura organizacional',
+    description: 'Anular sedes, áreas, puestos',
   },
   // Contratos
   {

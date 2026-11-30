@@ -150,7 +150,7 @@ const BRANCHES = [
   {
     code: 'OFICINA-PRINCIPAL',
     name: 'Oficina Principal — San Isidro',
-    kind: 'OFICINA',
+    kind: 'OFICINA' as const,
     address: EMPLOYER.address,
   },
 ];
@@ -183,7 +183,9 @@ const ROLE_PERMISSIONS: Record<string, string[]> = {
     'colaborador:leer_sensible',
     'colaborador:cesar',
     'organizacion:leer',
+    'organizacion:crear',
     'organizacion:editar',
+    'organizacion:anular',
     'contrato:leer',
     'contrato:crear',
     'contrato:firmar_empleador',
@@ -368,7 +370,7 @@ async function seedBranches() {
   for (const branch of BRANCHES) {
     await prisma.branch.upsert({
       where: { code: branch.code },
-      update: { name: branch.name, kind: branch.kind, address: branch.address },
+      update: {},
       create: { ...branch },
     });
   }
