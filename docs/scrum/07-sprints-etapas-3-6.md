@@ -857,7 +857,6 @@ Historias sin sprint asignado. Entran cuando un sprint cierra antes de tiempo o 
 | US-010 | Recuperación de contraseña | 2 | US-007 |
 | US-025 | Búsqueda sin acentos y filtros por área y fecha de ingreso | 2 | US-020a |
 | US-026 | Contactos de emergencia | 2 | US-020b |
-| US-029 | Normalización de direcciones con ubigeo | 2 | US-004d |
 | US-030 | Estados `SUSPENDIDO`, `VACACIONES` y `SUBSIDIADO` | 1 | US-020b |
 | US-036 | Normalización de variantes de puestos | 2 | US-035 |
 | US-037 | Centros de costo | 2 | US-031 |
