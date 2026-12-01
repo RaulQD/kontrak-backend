@@ -34,7 +34,7 @@ Las reglas legales citadas (tasas, topes, plazos) se validan con el contador de 
 | 28 | 29/11 – 10/12 | 5 | **MVP-4:** planilla cuadrada contra la real | US-073, TASK-18 | 8 |
 | 29 | 13/12 – 24/12 | 6 | Operación y primer reporte | US-084, US-085, US-077 | 8 |
 
-Total: 137 puntos. Quedan 41 puntos en la bolsa de opcionales (§6).
+Total: 137 puntos. Quedan 47 puntos en la bolsa de opcionales (§6).
 
 ---
 
@@ -868,7 +868,83 @@ Historias sin sprint asignado. Entran cuando un sprint cierra antes de tiempo o 
 | US-081 | Portal: mis coberturas | 3 | US-018 |
 | US-083 | Alertas de vencimiento de pólizas | 3 | US-018 |
 | US-086 (nueva) | Plantillas de contrato editables: cláusulas guardadas en la BD con versiones, editables sin desplegar código | 5 | US-012, US-031 |
+| US-087 (nueva) | Cuenta de usuario del colaborador, con sus roles | 3 | TASK-09 |
+| US-088 (nueva) | Contraseña temporal y cambio obligatorio en el primer ingreso | 2 | US-087 |
+| US-089 (nueva) | Permisos directos por usuario, además de los de su rol | 3 | US-087 |
 
 US-086 no está en el backlog `01`: nace el 2026-11-16 de la necesidad de cambiar el texto de una cláusula sin tocar `templates.ts`. Corresponde al motor de generación documental del plan maestro (§4.8, tablas `document_templates` y `template_versions`). Su estimación es preliminar, y cada contrato generado debe guardar la versión de plantilla que usó.
 
 US-009b lleva la auditoría de lecturas de datos sensibles, que `04-us-020-maestro-empleados.md` §10 (R3) vincula a la Ley 29733. Conviene priorizarla antes de cargar datos de salud (US-055) y de derechohabientes (US-027).
+
+US-087, US-088 y US-089 tampoco están en el backlog `01`: nacen el 2026-11-30 de un pedido del dueño. Primero se registra al colaborador, luego se le crea su cuenta con un rol y al final se le asignan permisos sueltos. Juntas suman 8 puntos, un sprint completo, y van en ese orden. US-087 además desbloquea el portal (US-078 a US-081), que necesita saber qué colaborador es el usuario que inició sesión. El detalle está en §6.1.
+
+### 6.1 Cuentas de usuario y permisos directos
+
+Hoy las cuentas, los roles y los permisos solo se crean con el seed: no hay API para administrarlos.
+
+#### US-087 · Cuenta de usuario del colaborador
+
+| Tipo | Épica | Prioridad | Pts | Componente | Depende de |
+|---|---|---|---|---|---|
+| Historia | EP-02 | Media | 3 | `modules/auth`, `modules/employees` | TASK-09 |
+
+Como administrador de RR. HH., quiero crear la cuenta de acceso de un colaborador con su rol, para que entre al sistema con sus propios permisos.
+
+- `POST /api/users` recibe `employeeId` y `roles` (al menos uno, del catálogo de roles). La cuenta usa el correo corporativo del colaborador y responde 201 con la contraseña temporal de US-088.
+- Un colaborador tiene a lo más una cuenta: la segunda responde 409. También responde 409 si otra cuenta vigente ya usa ese correo.
+- Solo se crea cuenta para un colaborador vigente que no esté `CESADO`; en otro caso responde 422.
+- `PUT /api/users/:id/roles` reemplaza los roles (al menos uno). Si quita alguno, revoca las sesiones del usuario para que el cambio aplique de inmediato; si solo agrega, aplica cuando se refresca el token (máximo 15 minutos).
+- `GET /api/users` (paginado, busca por correo o por nombre del colaborador) y `GET /api/users/:id` devuelven la cuenta con sus roles y el colaborador vinculado (id, código y nombre).
+- Todo pide `usuario:gestionar`. El alta y el cambio de roles escriben su fila en `audit_logs`.
+
+**Notas técnicas.** No lleva migración: usa `users.employee_id`, que agrega TASK-09 (opcional y único, porque el administrador del seed y las integraciones no son colaboradores). Desactivar la cuenta al cesar es de US-022. `auth` no puede importar `employees`, porque `employees` ya importa `auth` (`authenticate`, `requirePermission`, `getAuth`) y se formaría un ciclo. Por eso el caso de uso del alta recibe un puerto propio de `auth` para buscar al colaborador; la función que lo implementa la exporta `employees/index.ts` y ambos se conectan en `app.ts`.
+
+**Definición de Hecho**
+- [ ] e2e: alta, los 409 por colaborador con cuenta y por correo, el 422 por colaborador cesado, cambio de roles con revocación y matriz de permisos.
+- [ ] `docs/api/users.md` creado.
+- [ ] PR revisado y mergeado a `develop`, con `lint`, `type-check`, tests, `depcruise` y e2e en verde.
+
+#### US-088 · Contraseña temporal y cambio en el primer ingreso
+
+| Tipo | Épica | Prioridad | Pts | Componente | Depende de |
+|---|---|---|---|---|---|
+| Historia | EP-02 | Media | 2 | `modules/auth`, `prisma` | US-087 |
+
+Como colaborador con una cuenta nueva, quiero cambiar la contraseña temporal en mi primer ingreso, para que solo yo conozca mi contraseña.
+
+- El alta de US-087 genera una contraseña temporal aleatoria, la devuelve una sola vez en la respuesta y guarda solo su hash. No queda en los logs ni en `audit_logs`.
+- La cuenta nace con `must_change_password = true`. Con esa marca, el login responde 200, pero el token solo sirve para `POST /api/auth/change-password`: cualquier otra ruta responde 403 y pide cambiar la contraseña.
+- `POST /api/auth/change-password` pide la contraseña actual y la nueva, que debe ser distinta. Quita la marca y revoca las demás sesiones del usuario.
+- `POST /api/users/:id/reset-password`, con `usuario:gestionar`, genera otra contraseña temporal y vuelve a poner la marca. Cubre el olvido de contraseña hasta que llegue US-010.
+
+**Definición de Hecho**
+- [ ] Migración de `users.must_change_password`, con su reversa.
+- [ ] e2e: primer ingreso con la marca, 403 en otra ruta, cambio de contraseña, login con la nueva y reinicio por el administrador.
+- [ ] `docs/api/users.md` y `docs/auth/jwt.md` actualizados.
+- [ ] PR revisado y mergeado a `develop`, con `lint`, `type-check`, tests, `depcruise` y e2e en verde.
+
+#### US-089 · Permisos directos por usuario
+
+| Tipo | Épica | Prioridad | Pts | Componente | Depende de |
+|---|---|---|---|---|---|
+| Historia | EP-02 | Media | 3 | `modules/auth`, `prisma` | US-087 |
+
+Como administrador de RR. HH., quiero dar permisos sueltos a un usuario además de los de su rol, para ajustar su acceso sin crear un rol nuevo.
+
+- Los permisos efectivos son la unión de los permisos de sus roles y de sus permisos directos. Se calculan en el login y al refrescar el token; `requirePermission` y las rutas no cambian.
+- `PUT /api/users/:id/permissions` recibe la lista completa de permisos directos (`{ "permissions": ["organizacion:leer"] }`) y reemplaza la anterior; una lista vacía los quita todos. Un código que no está en el catálogo responde 422.
+- `GET /api/users/:id/permissions` devuelve los permisos efectivos con su origen, por ejemplo `{ "code": "organizacion:leer", "label": "...", "sources": ["ROL:HR_ANALYST", "DIRECTO"] }`.
+- Solo se dan permisos: no hay permisos para denegar.
+- Para evitar la escalada de privilegios, nadie edita sus propios permisos directos (403) y solo se puede dar un permiso que quien lo da ya tiene (403). SUPER_ADMIN los tiene todos.
+- Quitar un permiso revoca las sesiones del usuario, para que aplique de inmediato. Darlo aplica cuando se refresca el token (máximo 15 minutos).
+- Cambiar los roles no toca los permisos directos: se quitan a mano. El `GET` muestra el origen para que eso se vea.
+- Pide `usuario:gestionar`. Cada cambio escribe una fila en `audit_logs` solo con los permisos agregados y quitados.
+
+**Notas técnicas.** Tabla nueva `user_permissions (user_id, permission_id, granted_by, granted_at)`, con PK `(user_id, permission_id)` y FK con `ON DELETE CASCADE`, igual que `user_roles`. El único cálculo que cambia es `findPermissionsByUserId` en `prisma-user.repository.ts`: hoy busca los permisos por `rolePermissions → role → userRoles` y pasa a aceptar también `userPermissions`.
+
+**Definición de Hecho**
+- [ ] Migración de `user_permissions`, con su reversa.
+- [ ] Tests unitarios de la unión de permisos y de las dos reglas contra la escalada.
+- [ ] e2e: un EMPLOYEE con `organizacion:leer` directo lee las sedes; al quitárselo, su token anterior responde 401; 403 al editar los propios; 403 al dar uno que no se tiene; 422 con un código inexistente; la fila de auditoría.
+- [ ] `docs/api/users.md` actualizado.
+- [ ] PR revisado y mergeado a `develop`, con `lint`, `type-check`, tests, `depcruise` y e2e en verde.

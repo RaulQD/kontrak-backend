@@ -396,7 +396,7 @@ async function seedPositions() {
       // El único unique es `name`: el nombre es la llave natural porque es lo
       // que llega en el Excel.
       where: { name },
-      update: { sctrRiskLevel, requiresSctr: sctrRiskLevel === 'ALTO' },
+      update: {},
       create: {
         code: positionCode(name),
         name,

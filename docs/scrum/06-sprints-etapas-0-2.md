@@ -524,17 +524,17 @@ Total: 88 puntos. Etapa 0: 12. Etapa 1: 37. Etapa 2: 39.
 - Las respuestas llevan `Cache-Control: private, max-age=86400`: el catálogo cambia una vez al año.
 
 **Subtareas**
-- [ ] Puerto de lectura del catálogo y su adaptador Prisma en `organization`.
-- [ ] Tres casos de uso, schemas de los parámetros y rutas.
-- [ ] e2e de las tres rutas.
+- [x] Puerto de lectura del catálogo y su adaptador Prisma en `organization`.
+- [x] Tres casos de uso, schemas de los parámetros y rutas.
+- [x] e2e de las tres rutas.
 
 **Notas técnicas.** No hay tablas nuevas. El código INEI es jerárquico (`DDPPdd`): el departamento y la provincia salen de los primeros 2 y 4 dígitos del `id` del distrito. En los 1,892 distritos de `prisma/data/DISTRITOS-INEI.csv` el código coincide con su departamento y su provincia. Lo elegido se guarda en `employees.ubigeo_id` y `branches.ubigeo_id` (solo el distrito); al editar, el front preselecciona las tres listas con esos prefijos. El `IUbigeoReader` de `employees` pasa a consumir `organization` en TASK-09.
 
 **Definición de Hecho**
-- [ ] e2e con los conteos del archivo fuente: 25 departamentos, 10 provincias en Lima (`15`) y 43 distritos en la provincia de Lima (`1501`).
-- [ ] e2e de 404, 422 y 401 en las tres rutas.
-- [ ] `docs/api/organization.md` actualizado con el catálogo.
-- [ ] PR revisado y mergeado a `develop`, con `lint`, `type-check`, tests, `depcruise` y e2e en verde.
+- [x] e2e con los conteos del archivo fuente: 25 departamentos, 10 provincias en Lima (`15`) y 43 distritos en la provincia de Lima (`1501`).
+- [x] e2e de 404, 422 y 401 en las tres rutas.
+- [x] `docs/api/organization.md` actualizado con el catálogo.
+- [x] PR revisado y mergeado a `develop`, con `lint`, `type-check`, tests, `depcruise` y e2e en verde.
 
 ### US-035 · Puestos con nivel de riesgo SCTR
 
