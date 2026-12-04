@@ -1,6 +1,6 @@
 # API de organización (`/api/organization`)
 
-Módulo `modules/organization`. Tiene tres submódulos: los datos del empleador (US-031), las sedes (US-033) y el catálogo de ubigeo (US-029). Divisiones y puestos llegan con US-034 y US-035.
+Módulo `modules/organization`. Tiene cuatro submódulos: los datos del empleador (US-031), las sedes (US-033), el catálogo de ubigeo (US-029) y los puestos (US-035). Las divisiones llegan con US-034.
 
 Todas las rutas exigen `Authorization: Bearer <accessToken>` (se obtiene con `POST /api/auth/login`).
 
@@ -18,15 +18,20 @@ Todas las rutas exigen `Authorization: Bearer <accessToken>` (se obtiene con `PO
 | `GET /api/organization/ubigeo/departments` | — (solo login) | 200 | 401 |
 | `GET /api/organization/ubigeo/departments/:departmentId/provinces` | — (solo login) | 200 | 401 · 404 · 422 |
 | `GET /api/organization/ubigeo/provinces/:provinceId/districts` | — (solo login) | 200 | 401 · 404 · 422 |
+| `GET /api/organization/positions` | `organizacion:leer` | 200 | 401 · 403 · 422 |
+| `GET /api/organization/positions/:id` | `organizacion:leer` | 200 | 401 · 403 · 404 · 422 |
+| `POST /api/organization/positions` | `organizacion:crear` | 201 | 401 · 403 · 409 · 422 |
+| `PATCH /api/organization/positions/:id` | `organizacion:editar` | 200 | 401 · 403 · 404 · 409 · 422 |
+| `DELETE /api/organization/positions/:id` | `organizacion:anular` | 200 | 401 · 403 · 404 · 409 · 422 |
 
 Qué puede hacer cada rol del seed:
 
 | Acción | Permiso | SUPER_ADMIN | HR_ADMIN | HR_ANALYST | MANAGER | EMPLOYEE |
 | --- | --- | :---: | :---: | :---: | :---: | :---: |
-| Ver el empleador y las sedes | `organizacion:leer` | ✓ | ✓ | ✓ | ✓ | — |
-| Crear sedes | `organizacion:crear` | ✓ | ✓ | — | — | — |
-| Editar el empleador y las sedes | `organizacion:editar` | ✓ | ✓ | — | — | — |
-| Anular sedes | `organizacion:anular` | ✓ | ✓ | — | — | — |
+| Ver el empleador, las sedes y los puestos | `organizacion:leer` | ✓ | ✓ | ✓ | ✓ | — |
+| Crear sedes y puestos | `organizacion:crear` | ✓ | ✓ | — | — | — |
+| Editar el empleador, las sedes y los puestos | `organizacion:editar` | ✓ | ✓ | — | — | — |
+| Anular sedes y puestos | `organizacion:anular` | ✓ | ✓ | — | — | — |
 | Consultar el catálogo de ubigeo | — (solo login) | ✓ | ✓ | ✓ | ✓ | ✓ |
 
 Sin token responde 401 (`"Token de acceso requerido"`). Sin el permiso responde 403, con un mensaje por permiso:
@@ -480,12 +485,239 @@ Authorization: Bearer <accessToken>
 
 ---
 
+## Puestos (US-035)
+
+Catálogo de cargos (`CAJERO`, `ANFITRION(A)`, `SUPERVISOR DE PLAYA`…): una fila por cargo, no por colaborador. El puesto decide quién entra en la póliza SCTR, y cada contrato apunta a uno (desde TASK-09, también cada colaborador).
+
+### Reglas
+
+- **El nombre es único en toda la tabla**, también contra los puestos anulados. Se guarda sin espacios a los lados, con un solo espacio entre palabras y en mayúsculas: `" cajero  nocturno"` y `"CAJERO NOCTURNO"` son el mismo puesto. Es como busca el Excel heredado.
+- **El código lo genera el servidor** a partir del nombre: hasta 15 caracteres del nombre y 4 de un hash (`SUPERVISOR_DE_P_36f4`). Es la misma regla con que el seed creó los 95 puestos. No se envía en el cuerpo y no cambia si se renombra el puesto.
+- **Los sueldos viajan como texto con 2 decimales** (`"1500.00"`) para no perder precisión. Se pueden enviar como número (`1500.5`) o como texto (`"1500.50"`). El mínimo no puede superar al máximo; en un `PATCH` con un solo monto, se compara contra el que ya estaba guardado.
+- **`sctrRiskLevel` y `requiresSctr` son independientes.** Si `requiresSctr` es `false`, los reportes ignoran el nivel de riesgo.
+- **Anular es un soft delete**, y responde 409 si algún contrato usa el puesto, en cualquier estado. Cuando exista `employees.position_id` (TASK-09), también contarán los colaboradores.
+- **No se aceptan** `code` (lo genera el servidor), `divisionId` (llega con US-034) ni `isActive` (activar y desactivar es US-038): enviarlos responde 422.
+- **El seed solo crea**: volver a correrlo no pisa lo que se editó por la API.
+
+> **Limitación hasta US-019.** El Excel heredado de SCTR (`POST /api/excel/download-sctr`) todavía lee el nivel de riesgo de la constante `SCTR_RISK_LEVELS` del código, no de esta tabla. Editar el riesgo por la API no cambia ese reporte hasta que US-019 lo genere desde la base.
+
+### Campos del puesto
+
+| Campo | Tipo | Reglas |
+| --- | --- | --- |
+| `name` | string | Obligatorio, máximo 200 caracteres. Se normaliza (ver las reglas) |
+| `sctrRiskLevel` | `"BAJO"` \| `"ALTO"` | Por defecto `BAJO` |
+| `requiresSctr` | boolean | Por defecto `false` |
+| `minSalary`, `maxSalary` | string \| null | Opcionales. Hasta 10 enteros y 2 decimales, sin signo. Entran como número o texto y salen como texto con 2 decimales |
+| `sunatOccupationCode` | string \| null | Opcional. Código de ocupación SUNAT (T-Registro), 6 dígitos |
+| `code` | string | Solo respuesta: lo genera el servidor |
+| `id`, `createdAt`, `updatedAt` | string | Solo respuesta |
+
+### `GET /api/organization/positions`
+
+| Parámetro | Por defecto | Reglas |
+| --- | --- | --- |
+| `page` | 1 | Entero ≥ 1 |
+| `limit` | 10 | Entero de 1 a 100 |
+| `search` | — | Al menos 2 caracteres. Busca en el nombre, sin distinguir mayúsculas; `%` y `_` se buscan como texto |
+| `sctrRiskLevel` | — | `BAJO` o `ALTO` |
+| `requiresSctr` | — | `true` o `false` |
+
+Ordena por nombre y no muestra los anulados. Los 95 puestos del seed caben en una página con `limit=100`; para un select en el formulario del colaborador conviene un autocompletado con `search`.
+
+```http
+GET /api/organization/positions?search=anfitrion&limit=2
+Authorization: Bearer <accessToken>
+```
+
+**200**
+
+```json
+{
+  "success": true,
+  "message": "Success",
+  "data": [
+    {
+      "id": "139c738c-e76a-4f3b-aa34-4e2e14d877aa",
+      "code": "ANFITRION_bd94",
+      "name": "ANFITRION",
+      "sctrRiskLevel": "ALTO",
+      "requiresSctr": true,
+      "minSalary": null,
+      "maxSalary": null,
+      "sunatOccupationCode": null,
+      "createdAt": "2026-11-24T04:37:38.255Z",
+      "updatedAt": "2026-11-30T17:30:38.866Z"
+    },
+    {
+      "id": "950e6407-f19a-444e-b894-7938b1e16c98",
+      "code": "ANFITRION_A_b6c4",
+      "name": "ANFITRION (A)",
+      "sctrRiskLevel": "ALTO",
+      "requiresSctr": true,
+      "minSalary": null,
+      "maxSalary": null,
+      "sunatOccupationCode": null,
+      "createdAt": "2026-11-24T04:37:38.249Z",
+      "updatedAt": "2026-11-30T17:30:38.852Z"
+    }
+  ],
+  "pagination": { "page": 1, "limit": 2, "total": 20, "totalPages": 10 }
+}
+```
+
+Las 20 variantes de `ANFITRION` vienen del Excel heredado; unificarlas es US-036 (opcional).
+
+**422**: `limit` mayor que 100, `search` de 1 carácter, un `sctrRiskLevel` o `requiresSctr` inválido, o un parámetro que no existe.
+
+### `GET /api/organization/positions/:id`
+
+**200**: el puesto, con la misma forma que cada elemento del listado.
+
+**404**: no existe o está anulado.
+
+```json
+{ "success": false, "message": "No se encontró un puesto con el id f6aa4e11-36a2-4225-9be7-1be179fbc71d", "code": "NOT_FOUND" }
+```
+
+**422**: el id no es un UUID.
+
+```json
+{ "message": "Validation errors", "errors": [{ "field": "id", "message": "El id debe ser un UUID" }] }
+```
+
+### `POST /api/organization/positions`
+
+```http
+POST /api/organization/positions
+Authorization: Bearer <accessToken>
+Content-Type: application/json
+
+{
+  "name": "  supervisor   de playa ",
+  "sctrRiskLevel": "ALTO",
+  "requiresSctr": true,
+  "minSalary": 1130,
+  "maxSalary": "1800.5",
+  "sunatOccupationCode": "913201"
+}
+```
+
+Solo `name` es obligatorio.
+
+**201**
+
+```json
+{
+  "success": true,
+  "message": "Se registró el puesto",
+  "data": {
+    "id": "f6aa4e11-36a2-4225-9be7-1be179fbc71d",
+    "code": "SUPERVISOR_DE_P_36f4",
+    "name": "SUPERVISOR DE PLAYA",
+    "sctrRiskLevel": "ALTO",
+    "requiresSctr": true,
+    "minSalary": "1130.00",
+    "maxSalary": "1800.50",
+    "sunatOccupationCode": "913201",
+    "createdAt": "2026-12-04T14:37:28.157Z",
+    "updatedAt": "2026-12-04T14:37:28.157Z"
+  }
+}
+```
+
+**409**: el nombre ya existe. La comparación es después de normalizar, así que `anfitrion(a)` choca con `ANFITRION(A)` del seed.
+
+```json
+{ "success": false, "message": "Ya existe un puesto con el nombre ANFITRION(A)", "code": "CONFLICT" }
+```
+
+Si el nombre es de un puesto anulado:
+
+```json
+{ "success": false, "message": "El nombre SUPERVISOR DE PLAYA pertenece a un puesto anulado: usa otro nombre", "code": "CONFLICT" }
+```
+
+**422 del schema**: cada campo con su mensaje.
+
+```json
+{
+  "message": "Validation errors",
+  "errors": [
+    { "field": "minSalary", "message": "Debe ser un monto de hasta 10 enteros y 2 decimales, sin signo" },
+    { "field": "sunatOccupationCode", "message": "El código de ocupación SUNAT debe tener 6 dígitos" }
+  ]
+}
+```
+
+Un campo que no se acepta (`code`, `divisionId`, `isActive`) responde `{ "field": "body", "message": "Unrecognized key: \"code\"" }`.
+
+**422 del rango de sueldos**: lo valida la entidad, con el formato de error de la aplicación.
+
+```json
+{ "success": false, "message": "El sueldo mínimo (2000.00) no puede ser mayor que el máximo (1500.00)", "code": "VALIDATION_ERROR" }
+```
+
+### `PATCH /api/organization/positions/:id`
+
+Envía solo los campos que cambian. `null` borra `minSalary`, `maxSalary` o `sunatOccupationCode`; `name`, `sctrRiskLevel` y `requiresSctr` no aceptan `null`. Renombrar no cambia el código.
+
+```http
+PATCH /api/organization/positions/f6aa4e11-36a2-4225-9be7-1be179fbc71d
+Authorization: Bearer <accessToken>
+Content-Type: application/json
+
+{ "sctrRiskLevel": "BAJO", "requiresSctr": false, "sunatOccupationCode": null }
+```
+
+**200**: el puesto guardado, con el mensaje `"Se actualizó el puesto"`. Si nada cambió (por ejemplo, el mismo nombre en minúsculas o `1130` contra `"1130.00"`), responde 200 sin escribir ni auditar: `updatedAt` no cambia.
+
+**422**: un solo monto que deja el mínimo por encima del máximo guardado.
+
+```json
+{ "success": false, "message": "El sueldo mínimo (1130.00) no puede ser mayor que el máximo (1000.00)", "code": "VALIDATION_ERROR" }
+```
+
+Un cuerpo vacío responde `{ "field": "body", "message": "Debe enviar al menos un campo" }`.
+
+**409**: el nombre nuevo es de otro puesto, vigente o anulado. **404**: no existe o está anulado.
+
+### `DELETE /api/organization/positions/:id`
+
+**200**
+
+```json
+{ "success": true, "message": "Puesto anulado" }
+```
+
+**409**: algún contrato usa el puesto.
+
+```json
+{ "success": false, "message": "El puesto tiene contratos asociados: no se puede anular", "code": "CONFLICT" }
+```
+
+**404**: no existe o ya estaba anulado. **422**: el id no es un UUID.
+
+### Auditoría de puestos
+
+Cada alta, edición y anulación escribe una fila en `audit_logs` en la misma transacción, con `entity_type = positions` y `entity_id` igual al id del puesto:
+
+| Operación | `action` | `old_values` → `new_values` |
+| --- | --- | --- |
+| `POST` | `CREATE` | `null` → los campos que tienen valor, incluido el `code` generado |
+| `PATCH` | `UPDATE` | Solo los campos que cambiaron, antes y después |
+| `DELETE` | `DELETE` | `{ "deletedAt": null }` → `{ "deletedAt": "<fecha>" }` |
+
+Un `PATCH` sin cambios, un 409 o un 422 no escriben auditoría.
+
+---
+
 ## Ver la auditoría
 
 ```sql
 SELECT action, entity_type, entity_id, old_values, new_values, created_at
 FROM audit_logs
-WHERE entity_type IN ('employer', 'branches')
+WHERE entity_type IN ('employer', 'branches', 'positions')
 ORDER BY created_at DESC
 LIMIT 10;
 ```
@@ -510,13 +742,17 @@ Las sedes validan `ubigeoId` con el mismo repositorio de ubigeo que arma `index.
   - `src/modules/organization/employer/**/*.test.ts`: el dígito verificador del RUC, la entidad y los dos casos de uso.
   - `src/modules/organization/branches/**/*.test.ts`: la entidad y los cinco casos de uso, con los fakes de `tests/helpers/branch-fakes.ts`.
   - `src/modules/organization/ubigeo/**/*.test.ts`: el orden en español y los tres casos de uso, incluidos los dos 404.
+  - `src/modules/organization/positions/**/*.test.ts`: la entidad (normalización del nombre, código igual al del seed, sueldos y rango en un `PATCH` parcial) y los cinco casos de uso, con los fakes de `tests/helpers/position-fakes.ts`.
 - **e2e**:
   - `tests/e2e/employer-table.e2e.test.ts`: la base rechaza una segunda fila de empleador.
   - `tests/e2e/organization.e2e.test.ts`: permisos, 422, auditoría y `PUT` sin cambios del empleador.
   - `tests/e2e/branches-table.e2e.test.ts`: la base rechaza un `kind` o un código SUNAT inválidos.
   - `tests/e2e/organization-branches.e2e.test.ts`: la matriz de permisos de las cinco rutas, alta, edición y anulación con su fila de auditoría, los 409 por código y por sede con contrato, los 422 y la paginación.
   - `tests/e2e/organization-ubigeo.e2e.test.ts`: las tres listas con un usuario EMPLOYEE (conteos y orden), los 404, los 422, el 401 y la cabecera `Cache-Control`.
+  - `tests/e2e/positions-table.e2e.test.ts`: la base rechaza un código SUNAT inválido, un sueldo negativo y un mínimo mayor que el máximo.
+  - `tests/e2e/organization-positions.e2e.test.ts`: la matriz de permisos, alta (sueldos como número o texto), los 409 por nombre vigente o anulado, los 422, filtros y paginación, `PATCH` parcial con el rango de sueldos, y la anulación con contrato, todo con su fila de auditoría.
 - **Postman** (`docs/postman/Kontrak-API.postman_collection.json`): ejecuta antes la carpeta `1. Auth`.
   - `9. Organización · empleador (US-031)`: el primer request guarda los datos y el último los restaura.
   - `10. Organización · sedes (US-033)`: crea sedes con códigos únicos por corrida y al final las anula.
   - `11. Organización · ubigeo (US-029)`: solo lectura; recorre la cascada Lima → Lima → distritos con el usuario EMPLOYEE.
+  - `12. Organización · puestos (US-035)`: crea puestos con nombres únicos por corrida y al final los anula.

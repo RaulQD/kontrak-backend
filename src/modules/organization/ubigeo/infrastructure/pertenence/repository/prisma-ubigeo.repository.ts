@@ -1,9 +1,6 @@
-import { startsWith } from 'zod';
 import { PrismaClient } from '../../../../../../generated/prisma/client';
 import { IUbigeoRepository } from '../../../application/ports/ubigeo-catalog.port';
 import { UbigeoItem } from '../../../domain/ubigeo';
-import { start } from 'node:repl';
-import id from 'zod/v4/locales/id.cjs';
 
 export class PrismaUbigeoRepository implements IUbigeoRepository {
   constructor(private readonly prisma: PrismaClient) {}

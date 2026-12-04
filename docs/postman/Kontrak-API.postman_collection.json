@@ -195,6 +195,38 @@
     {
       "key": "ubigeoProvinceId",
       "value": ""
+    },
+    {
+      "key": "positionRun",
+      "value": ""
+    },
+    {
+      "key": "positionNameA",
+      "value": ""
+    },
+    {
+      "key": "positionNameALower",
+      "value": ""
+    },
+    {
+      "key": "positionNameB",
+      "value": ""
+    },
+    {
+      "key": "positionIdA",
+      "value": ""
+    },
+    {
+      "key": "positionIdB",
+      "value": ""
+    },
+    {
+      "key": "positionCodeA",
+      "value": ""
+    },
+    {
+      "key": "positionUpdatedAtA",
+      "value": ""
     }
   ],
   "item": [
@@ -8092,6 +8124,1056 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/organization/ubigeo/provinces/1501/districts",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 401', () => pm.response.to.have.status(401));",
+                  "  pm.test('code UNAUTHORIZED', () => pm.expect(pm.response.json().code).to.eql('UNAUTHORIZED'));",
+                  "  pm.test('mensaje', () => pm.expect(pm.response.json().message).to.eql('Token de acceso requerido'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "12. Organización · puestos (US-035)",
+      "description": "CRUD de puestos (US-035). Ejecuta antes la carpeta 1. Auth.\n\nCrea dos puestos con nombres únicos por corrida (A con lo mínimo, B completo), los consulta y edita, prueba los 403, 409 y 422, y al final los anula: se puede correr las veces que quieras.\n\nEl 409 por puesto con contratos no está aquí porque los contratos todavía no tienen API; lo cubre tests/e2e/organization-positions.e2e.test.ts.",
+      "item": [
+        {
+          "name": "201 · HR_ADMIN crea un puesto con lo mínimo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/positions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"  {{positionNameALower}}  \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Cada corrida usa nombres nuevos: el nombre de un puesto anulado no se reutiliza. El nombre llega en minúsculas y con espacios, y se guarda en mayúsculas."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  // Nombres únicos por corrida.",
+                  "  const run = 'PM ' + Date.now().toString(36).toUpperCase();",
+                  "  pm.collectionVariables.set('positionRun', run);",
+                  "  pm.collectionVariables.set('positionNameA', run + ' PUESTO A');",
+                  "  pm.collectionVariables.set('positionNameALower', (run + '   puesto a').toLowerCase());",
+                  "  pm.collectionVariables.set('positionNameB', run + ' PUESTO B');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 201', () => pm.response.to.have.status(201));",
+                  "  pm.test('mensaje', () => pm.expect(pm.response.json().message).to.eql('Se registró el puesto'));",
+                  "  const data = pm.response.json().data;",
+                  "  pm.test('normaliza el nombre; riesgo BAJO y sin SCTR por defecto', () => {",
+                  "    pm.expect(data).to.include({",
+                  "      name: pm.collectionVariables.get('positionNameA'),",
+                  "      sctrRiskLevel: 'BAJO',",
+                  "      requiresSctr: false,",
+                  "      minSalary: null,",
+                  "      maxSalary: null,",
+                  "      sunatOccupationCode: null,",
+                  "    });",
+                  "  });",
+                  "  pm.test('el servidor genera el código', () => pm.expect(data.code).to.match(/^[A-Z0-9_]{1,15}_[0-9a-f]{4}$/));",
+                  "  if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set('positionIdA', data.id);",
+                  "    pm.collectionVariables.set('positionCodeA', data.code);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "201 · HR_ADMIN crea un puesto completo (sueldos como número y como texto)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/positions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{positionNameB}}\",\n  \"sctrRiskLevel\": \"ALTO\",\n  \"requiresSctr\": true,\n  \"minSalary\": 1130,\n  \"maxSalary\": \"1800.5\",\n  \"sunatOccupationCode\": \"913201\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 201', () => pm.response.to.have.status(201));",
+                  "  const data = pm.response.json().data;",
+                  "  pm.test('guarda todos los campos; los sueldos salen como texto con 2 decimales', () => {",
+                  "    pm.expect(data).to.include({",
+                  "      name: pm.collectionVariables.get('positionNameB'),",
+                  "      sctrRiskLevel: 'ALTO',",
+                  "      requiresSctr: true,",
+                  "      minSalary: '1130.00',",
+                  "      maxSalary: '1800.50',",
+                  "      sunatOccupationCode: '913201',",
+                  "    });",
+                  "  });",
+                  "  if (pm.response.code === 201) pm.collectionVariables.set('positionIdB', data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "409 · nombre repetido, aunque llegue en minúsculas",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/positions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{positionNameALower}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 409', () => pm.response.to.have.status(409));",
+                  "  pm.test('code CONFLICT', () => pm.expect(pm.response.json().code).to.eql('CONFLICT'));",
+                  "  pm.test('mensaje', () => pm.expect(pm.response.json().message).to.eql('Ya existe un puesto con el nombre ' + pm.collectionVariables.get('positionNameA')));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "409 · nombre de un puesto del seed",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/positions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"anfitrion(a)\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 409', () => pm.response.to.have.status(409));",
+                  "  pm.test('code CONFLICT', () => pm.expect(pm.response.json().code).to.eql('CONFLICT'));",
+                  "  pm.test('mensaje', () => pm.expect(pm.response.json().message).to.eql('Ya existe un puesto con el nombre ANFITRION(A)'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "422 · varios campos inválidos",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/positions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\",\n  \"sctrRiskLevel\": \"MEDIO\",\n  \"requiresSctr\": \"si\",\n  \"minSalary\": \"1500.123\",\n  \"sunatOccupationCode\": \"12345\",\n  \"code\": \"NO-SE-ACEPTA\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "code lo genera el servidor; divisionId (US-034) e isActive (US-038) tampoco se aceptan."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 422', () => pm.response.to.have.status(422));",
+                  "  pm.test('un error por cada campo, y body por el campo que no se acepta', () => {",
+                  "    const fields = pm.response.json().errors.map((e) => e.field);",
+                  "    pm.expect(fields).to.include.members(['name', 'sctrRiskLevel', 'requiresSctr', 'minSalary', 'sunatOccupationCode', 'body']);",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "422 · el mínimo supera al máximo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/positions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{positionRun}} RANGO\",\n  \"minSalary\": \"2000\",\n  \"maxSalary\": 1500\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 422', () => pm.response.to.have.status(422));",
+                  "  pm.test('mensaje', () => pm.expect(pm.response.json().message).to.eql('El sueldo mínimo (2000.00) no puede ser mayor que el máximo (1500.00)'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · HR_ANALYST lista filtrando por riesgo y SCTR",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/positions?search={{positionRun}}&sctrRiskLevel=ALTO&requiresSctr=true",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAnalystToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "  pm.test('solo el puesto B', () => {",
+                  "    const names = pm.response.json().data.map((p) => p.name);",
+                  "    pm.expect(names).to.eql([pm.collectionVariables.get('positionNameB')]);",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · listado paginado y ordenado por nombre",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/positions?search={{positionRun}}&limit=1",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "  const body = pm.response.json();",
+                  "  pm.test('paginación', () => pm.expect(body.pagination).to.eql({ page: 1, limit: 1, total: 2, totalPages: 2 }));",
+                  "  pm.test('A va antes que B', () => pm.expect(body.data[0].name).to.eql(pm.collectionVariables.get('positionNameA')));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · MANAGER ve el detalle",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/positions/{{positionIdA}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{managerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "  pm.test('es el puesto A', () => pm.expect(pm.response.json().data.code).to.eql(pm.collectionVariables.get('positionCodeA')));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "403 · EMPLOYEE no tiene organizacion:leer",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/positions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employeeToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 403', () => pm.response.to.have.status(403));",
+                  "  pm.test('code FORBIDDEN', () => pm.expect(pm.response.json().code).to.eql('FORBIDDEN'));",
+                  "  pm.test('mensaje', () => pm.expect(pm.response.json().message).to.eql('No tienes permisos para consultar la estructura organizacional'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "422 · listado con limit mayor que 100",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/positions?limit=101",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 422', () => pm.response.to.have.status(422));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "404 · detalle de un puesto que no existe",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/positions/00000000-0000-4000-8000-000000000000",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 404', () => pm.response.to.have.status(404));",
+                  "  pm.test('code NOT_FOUND', () => pm.expect(pm.response.json().code).to.eql('NOT_FOUND'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "422 · id que no es un UUID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/positions/no-es-un-uuid",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 422', () => pm.response.to.have.status(422));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · PATCH cambia solo lo enviado; el código no cambia",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/positions/{{positionIdA}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sctrRiskLevel\": \"ALTO\",\n  \"minSalary\": 1500\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "  pm.test('mensaje', () => pm.expect(pm.response.json().message).to.eql('Se actualizó el puesto'));",
+                  "  const data = pm.response.json().data;",
+                  "  pm.test('aplica el cambio y conserva el resto', () => {",
+                  "    pm.expect(data).to.include({",
+                  "      code: pm.collectionVariables.get('positionCodeA'),",
+                  "      name: pm.collectionVariables.get('positionNameA'),",
+                  "      sctrRiskLevel: 'ALTO',",
+                  "      minSalary: '1500.00',",
+                  "      maxSalary: null,",
+                  "    });",
+                  "  });",
+                  "  if (pm.response.code === 200) pm.collectionVariables.set('positionUpdatedAtA', data.updatedAt);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · PATCH con los mismos datos no escribe",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/positions/{{positionIdA}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{positionNameALower}}\",\n  \"minSalary\": \"1500\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "El nombre en minúsculas y \"1500\" contra \"1500.00\" son los mismos datos: responde 200 sin auditar."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "  pm.test('updatedAt no cambia', () => pm.expect(pm.response.json().data.updatedAt).to.eql(pm.collectionVariables.get('positionUpdatedAtA')));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "422 · un solo monto deja el mínimo sobre el máximo guardado",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/positions/{{positionIdB}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"maxSalary\": \"1000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 422', () => pm.response.to.have.status(422));",
+                  "  pm.test('mensaje', () => pm.expect(pm.response.json().message).to.eql('El sueldo mínimo (1130.00) no puede ser mayor que el máximo (1000.00)'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "409 · renombrar con el nombre de otro puesto",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/positions/{{positionIdA}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{positionNameB}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 409', () => pm.response.to.have.status(409));",
+                  "  pm.test('code CONFLICT', () => pm.expect(pm.response.json().code).to.eql('CONFLICT'));",
+                  "  pm.test('mensaje', () => pm.expect(pm.response.json().message).to.eql('Ya existe un puesto con el nombre ' + pm.collectionVariables.get('positionNameB')));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "422 · PATCH con el cuerpo vacío",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/positions/{{positionIdA}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 422', () => pm.response.to.have.status(422));",
+                  "  pm.test('pide al menos un campo', () => pm.expect(pm.response.json().errors[0].message).to.eql('Debe enviar al menos un campo'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "403 · HR_ANALYST no tiene organizacion:editar",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/positions/{{positionIdA}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAnalystToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sctrRiskLevel\": \"BAJO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 403', () => pm.response.to.have.status(403));",
+                  "  pm.test('code FORBIDDEN', () => pm.expect(pm.response.json().code).to.eql('FORBIDDEN'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "403 · MANAGER no tiene organizacion:anular",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/organization/positions/{{positionIdA}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{managerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 403', () => pm.response.to.have.status(403));",
+                  "  pm.test('code FORBIDDEN', () => pm.expect(pm.response.json().code).to.eql('FORBIDDEN'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · HR_ADMIN anula el puesto A",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/organization/positions/{{positionIdA}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Un puesto con contratos responde 409; ese caso lo cubre el e2e, porque los contratos todavía no tienen API."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "  pm.test('mensaje', () => pm.expect(pm.response.json().message).to.eql('Puesto anulado'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "404 · el puesto anulado ya no se ve",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/positions/{{positionIdA}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 404', () => pm.response.to.have.status(404));",
+                  "  pm.test('code NOT_FOUND', () => pm.expect(pm.response.json().code).to.eql('NOT_FOUND'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "409 · el nombre de un puesto anulado no se reutiliza",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/positions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{positionNameA}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 409', () => pm.response.to.have.status(409));",
+                  "  pm.test('code CONFLICT', () => pm.expect(pm.response.json().code).to.eql('CONFLICT'));",
+                  "  pm.test('mensaje', () => pm.expect(pm.response.json().message).to.eql('El nombre ' + pm.collectionVariables.get('positionNameA') + ' pertenece a un puesto anulado: usa otro nombre'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · anula el puesto B (limpieza)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/organization/positions/{{positionIdB}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "401 · sin token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/positions",
             "auth": {
               "type": "noauth"
             }

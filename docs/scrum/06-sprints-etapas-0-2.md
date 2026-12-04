@@ -554,9 +554,9 @@ Total: 88 puntos. Etapa 0: 12. Etapa 1: 37. Etapa 2: 39.
 **Notas técnicas.** El seed trae variantes del mismo puesto (`ANFITRION(A) C` y `ANFITRION(A)C`). Unificarlas es US-036, opcional.
 
 **Definición de Hecho**
-- [ ] e2e de alta, edición, 409, 422 y permisos.
-- [ ] Auditoría verificada por e2e.
-- [ ] `docs/api/organization.md` actualizado con puestos.
+- [x] e2e de alta, edición, 409, 422 y permisos.
+- [x] Auditoría verificada por e2e.
+- [x] `docs/api/organization.md` actualizado con puestos.
 - [ ] PR revisado y mergeado a `develop`, con `lint`, `type-check`, tests, `depcruise` y e2e en verde.
 
 ### TASK-09 · Migración: vínculos del empleado con la organización

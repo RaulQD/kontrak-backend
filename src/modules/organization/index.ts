@@ -21,6 +21,14 @@ import { ListProvincesUseCase } from './ubigeo/application/use-case/list-provinc
 import { UbigeoController } from './ubigeo/presentation/controller/ubigeo.controller';
 import { UbigeoRouter } from './ubigeo/presentation/routes/ubigeo.routes';
 import { PrismaUbigeoRepository } from './ubigeo/infrastructure/pertenence/repository/prisma-ubigeo.repository';
+import { CreatePositionUseCase } from './positions/application/use-case/create-position.use-case';
+import { DeletePositionUseCase } from './positions/application/use-case/delete-position.use-case';
+import { GetPositionUseCase } from './positions/application/use-case/get-position.use-case';
+import { ListPositionsUseCase } from './positions/application/use-case/list-position.use-case';
+import { UpdatePositionUseCase } from './positions/application/use-case/update-position.use-case';
+import { PrismaPositionRepository } from './positions/infrastructure/persistence/repository/positions.repository';
+import { PositionController } from './positions/presentation/controller/position.controller';
+import { PositionRouter } from './positions/presentation/routes/position.routes';
 
 // Composition root de organization: el único archivo que otros módulos (y
 // app.ts) importan. Cada submódulo arma su router; aquí se montan juntos.
@@ -65,11 +73,24 @@ const branchRouter = BranchRouter(
   ),
 );
 
+// Puestos (US-035)
+const positionRepository = new PrismaPositionRepository(prisma);
+const positionRouter = PositionRouter(
+  new PositionController(
+    new ListPositionsUseCase(positionRepository),
+    new GetPositionUseCase(positionRepository),
+    new CreatePositionUseCase(positionRepository, currentAuditContext),
+    new UpdatePositionUseCase(positionRepository, currentAuditContext),
+    new DeletePositionUseCase(positionRepository, currentAuditContext),
+  ),
+);
+
 /** Se monta en /api/organization (src/app.ts). */
 export const organizationRouter: Router = Router();
 organizationRouter.use('/employer', employerRouter);
 organizationRouter.use('/branches', branchRouter);
 organizationRouter.use('/ubigeo', ubigeoRouter);
+organizationRouter.use('/positions', positionRouter);
 
 /**
  * Lectura del empleador para otros módulos (por ejemplo, los contratos de

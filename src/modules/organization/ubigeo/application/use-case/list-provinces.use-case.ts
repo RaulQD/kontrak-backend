@@ -1,7 +1,4 @@
-import {
-  DepartmentNotFoundError,
-  ProvinceNotFound,
-} from '../../domain/error/ubige-error';
+import { DepartmentNotFoundError } from '../../domain/error/ubige-error';
 import { sortByName, UbigeoItem } from '../../domain/ubigeo';
 import { IUbigeoRepository } from '../ports/ubigeo-catalog.port';
 
