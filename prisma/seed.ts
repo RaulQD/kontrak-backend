@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { prisma } from '../src/platform/database/prisma';
 import bcrypt from 'bcryptjs';
 import { PERMISSIONS } from '../src/shared/constants/permissions';
@@ -6,7 +5,8 @@ import { PERMISSIONS } from '../src/shared/constants/permissions';
 // actual. Al sembrarlo, la BD pasa a ser la fuente de verdad y
 // `risk-level.helper.ts` debería leer de aquí en vez de la constante.
 import { SCTR_RISK_LEVELS } from '../src/domain/excel/constants/positions';
-
+// Misma regla de código que el alta por la API (US-035, D2).
+import { positionCode } from '../src/modules/organization/positions/domain/position-code';
 import { seedUbigeo } from './seed-ubigeo';
 // ═══════════════════════════════════════════════════════════
 // 1. CATÁLOGO DE ROLES
@@ -156,20 +156,6 @@ const BRANCHES = [
 ];
 
 const DIVISIONS = [{ code: 'ESTACIONAMIENTOS', name: 'Estacionamientos' }];
-
-/**
- * Código estable para un puesto: slug del nombre + hash corto.
- * El hash evita colisiones entre variantes que sí son distintas para el
- * Excel ("ANFITRION(A) C" vs "ANFITRION(A)C") y mantiene el largo ≤ 20.
- */
-const positionCode = (name: string): string => {
-  const slug = name
-    .toUpperCase()
-    .replace(/[^A-Z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '');
-  const hash = createHash('sha1').update(name).digest('hex').slice(0, 4);
-  return `${slug.slice(0, 15)}_${hash}`;
-};
 
 // ═══════════════════════════════════════════════════════════
 // 3. ASIGNACIÓN ROL → PERMISOS (la matriz acordada)
