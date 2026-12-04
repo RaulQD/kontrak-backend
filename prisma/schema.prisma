@@ -42,21 +42,24 @@ model Branch {
 
   ubigeo    Ubigeo?    @relation(fields: [ubigeoId], references: [id])
   contracts Contract[]
+  employees Employee[]
 
   @@map("branches")
 }
 
 model Division {
-  id        String    @id @default(uuid()) @db.Uuid
+  id                String    @id @default(uuid()) @db.Uuid
   // parentId          String?   @map("parent_id") @db.Uuid
-  code      String    @unique @db.VarChar(20)
-  name      String    @db.VarChar(200)
-  // managerEmployeeId String?   @map("manager_employee_id") @db.Uuid
-  isActive  Boolean   @default(true) @map("is_active")
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+  code              String    @unique @db.VarChar(20)
+  name              String    @db.VarChar(200)
+  managerEmployeeId String?   @map("manager_employee_id") @db.Uuid
+  isActive          Boolean   @default(true) @map("is_active")
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt         DateTime? @map("deleted_at") @db.Timestamptz(6)
 
+  manager   Employee?  @relation("DivisionManager", fields: [managerEmployeeId], references: [id], onDelete: Restrict)
+  employees Employee[] @relation("EmployeeDivision")
   positions Position[]
   contracts Contract[]
 
@@ -88,6 +91,7 @@ model Position {
 
   division  Division?  @relation(fields: [divisionId], references: [id])
   contracts Contract[]
+  employees Employee[]
 
   @@map("positions")
 }
@@ -168,10 +172,21 @@ model Employee {
   createdAt            DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt            DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt            DateTime?      @map("deleted_at") @db.Timestamptz(6)
+  divisionId           String?        @map("division_id") @db.Uuid
+  positionId           String?        @map("position_id") @db.Uuid
+  branchId             String?        @map("branch_id") @db.Uuid
 
-  ubigeo    Ubigeo?    @relation(fields: [ubigeoId], references: [id])
-  contracts Contract[]
+  ubigeo           Ubigeo?    @relation(fields: [ubigeoId], references: [id])
+  division         Division?  @relation("EmployeeDivision", fields: [divisionId], references: [id], onDelete: Restrict)
+  position         Position?  @relation(fields: [positionId], references: [id], onDelete: Restrict)
+  branch           Branch?    @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  managedDivisions Division[] @relation("DivisionManager")
+  contracts        Contract[]
+  users            User[]
 
+  @@index([divisionId], map: "ix_employees_division_id")
+  @@index([positionId], map: "ix_employees_position_id")
+  @@index([branchId], map: "ix_employees_branch_id")
   @@map("employees")
 }
 
@@ -242,7 +257,7 @@ model Contract {
 /// SQL manual (diseño §3.5): unicidad por índice parcial lower(email) WHERE deleted_at IS NULL.
 model User {
   id                  String    @id @default(uuid()) @db.Uuid
-  // employeeId       String?   @map("employee_id") @db.Uuid // diferido a la fase que integre Auth con employees (diseño §7.7)
+  employeeId          String?   @map("employee_id") @db.Uuid
   email               String    @db.VarChar(150) // sin @unique: la unicidad la impone el índice parcial (§3.5)
   passwordHash        String    @map("password_hash") @db.VarChar(255)
   failedLoginAttempts Int       @default(0) @map("failed_login_attempts") @db.SmallInt
@@ -258,6 +273,7 @@ model User {
   refreshTokens RefreshToken[]
   userRoles     UserRole[]
   rolesAssigned UserRole[]     @relation("RoleAssignedBy")
+  employee      Employee?      @relation(fields: [employeeId], references: [id], onDelete: Restrict)
   auditLogs     AuditLog[]
 
   @@map("users")
