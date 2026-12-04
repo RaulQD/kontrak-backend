@@ -239,4 +239,7 @@ const toProps = async () => ({
   hasChildrenUnder18: false,
   essaludLifeInsurance: false,
   photoUrl: null,
+  branchId: null,
+  positionId: null,
+  divisionId: null,
 });

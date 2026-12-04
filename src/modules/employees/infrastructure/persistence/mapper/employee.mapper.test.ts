@@ -27,6 +27,9 @@ const makeRow = (over: Partial<EmployeeRow> = {}): EmployeeRow => ({
   terminationDate: null,
   status: 'ACTIVO',
   photoUrl: null,
+  branchId: null,
+  positionId: null,
+  divisionId: null,
   createdAt: new Date('2026-08-17T15:00:00.000Z'),
   updatedAt: new Date('2026-08-18T15:00:00.000Z'),
   deletedAt: null,
@@ -83,11 +86,14 @@ const PROPS: NewEmployeeProps = {
   hasChildrenUnder18: true,
   essaludLifeInsurance: false,
   photoUrl: null,
+  branchId: null,
+  positionId: null,
+  divisionId: null,
 };
 const ID = '7d0b6c0e-0a0e-4f9b-9a57-2f4b6d1c3e10';
 const CREATED_AT = new Date('2026-08-17T15:00:00.000Z');
 
-/** Las 24 columnas que escribe la app: todas menos full_name y updated_at. */
+/** Las 27 columnas que escribe la app: todas menos full_name y updated_at. */
 const COLUMNAS_ESCRITAS = [
   'id',
   'employeeCode',
@@ -111,6 +117,9 @@ const COLUMNAS_ESCRITAS = [
   'hasChildrenUnder18',
   'essaludLifeInsurance',
   'photoUrl',
+  'branchId',
+  'positionId',
+  'divisionId',
   'createdAt',
   'deletedAt',
 ];

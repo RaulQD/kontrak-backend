@@ -29,6 +29,8 @@ import { UpdatePositionUseCase } from './positions/application/use-case/update-p
 import { PrismaPositionRepository } from './positions/infrastructure/persistence/repository/positions.repository';
 import { PositionController } from './positions/presentation/controller/position.controller';
 import { PositionRouter } from './positions/presentation/routes/position.routes';
+import { PrismaDivisionRepository } from './divisions/infrastructure/persistence/repository/divisions.repository';
+import type { UnitRef } from './unit-ref';
 
 // Composition root de organization: el único archivo que otros módulos (y
 // app.ts) importan. Cada submódulo arma su router; aquí se montan juntos.
@@ -84,6 +86,12 @@ const positionRouter = PositionRouter(
     new DeletePositionUseCase(positionRepository, currentAuditContext),
   ),
 );
+const divisionRepository = new PrismaDivisionRepository(prisma);
+const unitReaders = {
+  branch: branchRepository,
+  position: positionRepository,
+  division: divisionRepository,
+} as const;
 
 /** Se monta en /api/organization (src/app.ts). */
 export const organizationRouter: Router = Router();
@@ -93,6 +101,21 @@ organizationRouter.use('/ubigeo', ubigeoRouter);
 organizationRouter.use('/positions', positionRouter);
 
 /**
+ * Sedes, puestos y divisiones para otros módulos (TASK-09). Devuelve también
+ * las inactivas y las anuladas: el consumidor decide qué acepta.
+ */
+export const organizationUnits = {
+  findUnits: (
+    kind: keyof typeof unitReaders,
+    ids: readonly string[],
+  ): Promise<UnitRef[]> => unitReaders[kind].findRefs(ids),
+};
+
+/** Catálogo de ubigeo para otros módulos (US-029, D11). */
+export const ubigeoExists = (id: string): Promise<boolean> =>
+  ubigeoCatalog.exists(id);
+
+/**
  * Lectura del empleador para otros módulos (por ejemplo, los contratos de
  * US-012). Importan esto, nunca el repositorio ni Prisma directamente.
  */
@@ -100,3 +123,4 @@ export const readEmployer = (): Promise<EmployerOutput> =>
   getEmployer.execute();
 
 export type { EmployerOutput } from './employer/application/dto/employer.dto';
+export type { UnitRef } from './unit-ref';

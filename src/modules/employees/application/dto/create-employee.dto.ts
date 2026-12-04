@@ -26,6 +26,9 @@ export interface CreateEmployeeInput {
   hasChildrenUnder18?: boolean | undefined;
   essaludLifeInsurance?: boolean | undefined;
   photoUrl?: string | undefined;
+  branchId?: string | undefined;
+  positionId?: string | undefined;
+  divisionId?: string | undefined;
 }
 const DEFAULT_NATIONALITY = 'PERUANA';
 
@@ -52,4 +55,7 @@ export const toNewEmployeeProps = (
   hasChildrenUnder18: input.hasChildrenUnder18 ?? false,
   essaludLifeInsurance: input.essaludLifeInsurance ?? false,
   photoUrl: input.photoUrl ?? null,
+  branchId: input.branchId ?? null,
+  positionId: input.positionId ?? null,
+  divisionId: input.divisionId ?? null,
 });
