@@ -626,6 +626,7 @@ Total: 88 puntos. Etapa 0: 12. Etapa 1: 37. Etapa 2: 39.
 - **Anulación bloqueada por colaboradores** (y validar que el jefe esté `ACTIVO`): `organization` no lee la tabla `employees`. Se hace como con sedes y puestos: un puerto en `organization` (`IDivisionEmployeesReader`), un método `existsInDivision` en `PrismaEmployeeRepository`, expuesto en `employeeAssignments`, e inyectado por `buildOrganizationRouter` desde `app.ts`.
 - Los puestos asociados se cuentan por `positions.division_id`.
 - Con el `GET /api/organization/divisions` el front puede agregar el select de división en la ficha del colaborador: la API ya acepta `divisionId`.
+- Una división anulada no se puede restaurar por la API, igual que sedes y puestos: el front pide confirmación antes de anular y, si fue un error, se recupera con el SQL de `docs/api/organization.md`. La ruta para restaurar es US-090, en la bolsa de opcionales de `07` (§6.2).
 
 **Definición de Hecho**
 - [ ] e2e de alta, jefe no activo, anulación bloqueada y permisos.

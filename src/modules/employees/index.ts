@@ -13,7 +13,6 @@ import { EmployeeController } from './presentation/controllers/employee.controll
 import { EmployeeRouter } from './presentation/routes/employee.routes';
 
 const employeeRepository = new PrismaEmployeeRepository(prisma);
-// Lectura de organization (D6). La anotación es el contrato: si organization
 // La anotación de tipo es el contrato: si organization cambia la forma, tsc falla aquí.
 const organizationReader: IOrganizationReader = organizationUnits;
 const ubigeoReader: IUbigeoReader = { exists: ubigeoExists };

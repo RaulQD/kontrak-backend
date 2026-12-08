@@ -255,9 +255,10 @@ model Contract {
 
 /// Cuenta de acceso. Sin datos de persona (viven en employees).
 /// SQL manual (diseño §3.5): unicidad por índice parcial lower(email) WHERE deleted_at IS NULL.
+/// SQL manual (TASK-09, D7): ux_users_employee_id_active, índice único parcial (employee_id) WHERE deleted_at IS NULL.
 model User {
   id                  String    @id @default(uuid()) @db.Uuid
-  employeeId          String?   @map("employee_id") @db.Uuid
+  employeeId          String?   @map("employee_id") @db.Uuid // sin @unique: una sola cuenta viva por colaborador, la impone el índice parcial (TASK-09)
   email               String    @db.VarChar(150) // sin @unique: la unicidad la impone el índice parcial (§3.5)
   passwordHash        String    @map("password_hash") @db.VarChar(255)
   failedLoginAttempts Int       @default(0) @map("failed_login_attempts") @db.SmallInt
