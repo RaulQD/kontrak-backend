@@ -497,7 +497,7 @@ Total: 88 puntos. Etapa 0: 12. Etapa 1: 37. Etapa 2: 39.
 - CRUD bajo `/api/organization/branches`. Leer pide `organizacion:leer`; crear, `organizacion:crear`; editar, `organizacion:editar`; anular, `organizacion:anular`.
 - Un `code` repetido responde 409.
 - `sunatEstablishmentCode`, si se envía, tiene 4 dígitos. `ubigeoId` debe existir. `kind` es `PLAYA` u `OFICINA`.
-- No se puede anular una sede con contratos o colaboradores asociados: responde 409.
+- No se puede anular una sede con contratos o colaboradores asociados: responde 409. (Los colaboradores se agregaron en TASK-09, PR #57).
 - El listado es paginado. Toda mutación audita.
 
 **Definición de Hecho**
@@ -557,7 +557,7 @@ Total: 88 puntos. Etapa 0: 12. Etapa 1: 37. Etapa 2: 39.
 - [x] e2e de alta, edición, 409, 422 y permisos.
 - [x] Auditoría verificada por e2e.
 - [x] `docs/api/organization.md` actualizado con puestos.
-- [ ] PR revisado y mergeado a `develop`, con `lint`, `type-check`, tests, `depcruise` y e2e en verde.
+- [x] PR revisado y mergeado a `develop`, con `lint`, `type-check`, tests, `depcruise` y e2e en verde.
 
 ### TASK-09 · Migración: vínculos del empleado con la organización
 
@@ -576,19 +576,26 @@ Total: 88 puntos. Etapa 0: 12. Etapa 1: 37. Etapa 2: 39.
 - La auditoría registra los cambios de asignación.
 
 **Subtareas**
-- [ ] Migración en PR propio, con reversa.
-- [ ] Extender entidad, mapper, schemas y DTO de `employees`.
-- [ ] Puerto de lectura hacia `organization` (existencia y estado activo), consumido por su `index.ts`.
+- [x] Migración en PR propio, con reversa.
+- [x] Extender entidad, mapper, schemas y DTO de `employees`.
+- [x] Puerto de lectura hacia `organization` (existencia y estado activo), consumido por su `index.ts`.
 
 **Notas técnicas.** El historial de cambios de puesto es US-024. El contrato conserva su propia copia de puesto, sede y división.
 
+**Entrega (2026-12-08).**
+- **PR #55:** migración `20261207120000_vinculos_colaborador_organizacion` (reversa en la cabecera) y `tests/e2e/employee-assignment-table.e2e.test.ts`.
+- **PR #56:** la asignación en `employees` (entidad, puerto `IOrganizationReader`, DTO con `{ id, name }`, schemas), la lectura `organizationUnits` y `ubigeoExists` de `organization`, y `tests/e2e/employees-assignment.e2e.test.ts`.
+- **PR #57:** sedes y puestos en uso cuentan los colaboradores vigentes y cesados (cierra el criterio de US-033). El puerto se inyecta desde `app.ts` con `buildOrganizationRouter({ employeeUsage })`.
+- **PR #58:** `docs/api/employees.md`, `docs/api/organization.md` y la carpeta 13 de Postman.
+- **Decisiones:** anulada = no existe; `is_active = false` = inactiva (ambas 422). Solo se valida el id que cambia. Los ids se guardan en minúsculas. `users.employee_id` es único entre cuentas vivas (`ux_users_employee_id_active`, parcial). La división no tiene API hasta US-034: el front no muestra ese campo.
+
 **Definición de Hecho**
-- [ ] Migración aplicada, con su reversa en el PR, y cliente regenerado.
-- [ ] Tests de entidad y de mapper para los tres campos de asignación.
-- [ ] e2e de asignación válida, id inexistente e id inactivo.
-- [ ] `docs/api/employees.md` actualizado.
-- [ ] D4 marcada como resuelta en `05` §5.
-- [ ] PR revisado y mergeado a `develop`, con `lint`, `type-check`, tests, `depcruise` y e2e en verde.
+- [x] Migración aplicada, con su reversa en el PR, y cliente regenerado.
+- [x] Tests de entidad y de mapper para los tres campos de asignación.
+- [x] e2e de asignación válida, id inexistente e id inactivo.
+- [x] `docs/api/employees.md` actualizado.
+- [x] D4 marcada como resuelta en `05` §5.
+- [x] PR revisado y mergeado a `develop`, con `lint`, `type-check`, tests, `depcruise` y e2e en verde. (`depcruise` sigue pendiente de TASK-04, como en el resto de los tickets).
 
 ---
 
@@ -612,6 +619,13 @@ Total: 88 puntos. Etapa 0: 12. Etapa 1: 37. Etapa 2: 39.
 - No se puede anular una división con colaboradores o puestos asociados: responde 409.
 
 **Fuera de alcance:** jerarquía de divisiones (división padre).
+
+**Notas técnicas (de TASK-09).**
+- `divisions.manager_employee_id` ya existe: FK a `employees` con `ON DELETE RESTRICT` y sin unicidad. US-034 solo agrega la API y las reglas.
+- `organization/divisions` ya tiene `PrismaDivisionRepository`, solo con `findRefs`. Esta historia le agrega las otras capas.
+- **Anulación bloqueada por colaboradores** (y validar que el jefe esté `ACTIVO`): `organization` no lee la tabla `employees`. Se hace como con sedes y puestos: un puerto en `organization` (`IDivisionEmployeesReader`), un método `existsInDivision` en `PrismaEmployeeRepository`, expuesto en `employeeAssignments`, e inyectado por `buildOrganizationRouter` desde `app.ts`.
+- Los puestos asociados se cuentan por `positions.division_id`.
+- Con el `GET /api/organization/divisions` el front puede agregar el select de división en la ficha del colaborador: la API ya acepta `divisionId`.
 
 **Definición de Hecho**
 - [ ] e2e de alta, jefe no activo, anulación bloqueada y permisos.
