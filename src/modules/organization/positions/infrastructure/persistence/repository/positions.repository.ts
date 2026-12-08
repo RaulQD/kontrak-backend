@@ -4,6 +4,7 @@ import {
 } from '../../../../../../generated/prisma/client';
 import { writeAudit } from '../../../../../../platform/audit/audit-writer';
 import { AuditEntry } from '../../../../../../shared/audit/audit-entry';
+import type { UnitRef } from '../../../../unit-ref';
 import {
   IPositionRepository,
   Page,
@@ -111,6 +112,19 @@ export class PrismaPositionRepository implements IPositionRepository {
       if (isRecordNotFound(error)) throw new PositionNotFoundError(id);
       throw error;
     }
+  }
+  async findRefs(ids: readonly string[]): Promise<UnitRef[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.position.findMany({
+      where: { id: { in: [...ids] } }, // incluye inactivos y anulados
+      select: { id: true, name: true, isActive: true, deletedAt: true },
+    });
+    return rows.map(({ id, name, isActive, deletedAt }) => ({
+      id,
+      name,
+      isActive,
+      annulled: deletedAt !== null,
+    }));
   }
   async isInUse(id: string): Promise<boolean> {
     // Cuenta los contratos en cualquier estado: siguen siendo rastro legal.

@@ -22,6 +22,19 @@ const UBIGEO_PATTERN = /^\d{6}$/;
 const normalizeEmail = (corporateEmail: string): string =>
   corporateEmail.trim().toLowerCase();
 
+/** Asignación vigente del colaborador (TASK-09): ids de sede, puesto y división. */
+const ASSIGNMENT_FIELDS = ['branchId', 'positionId', 'divisionId'] as const;
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/**
+ * Postgres devuelve los uuid en minúsculas. Se guardan igual para que, al
+ * compararlos con el valor actual (D3) o en el diff de auditoría, un mismo id
+ * en mayúsculas no cuente como un cambio.
+ */
+const normalizeId = (id: string | null): string | null =>
+  id === null ? null : id.trim().toLowerCase();
+
 /** Longitudes de schema.prisma. Sin esto, POstgres responde 22001 -> 500 opaco */
 const MAX = {
   employeeCode: 20,
@@ -60,6 +73,9 @@ export interface EmployeeProps {
   hasChildrenUnder18: boolean;
   essaludLifeInsurance: boolean;
   photoUrl: string | null;
+  branchId: string | null;
+  positionId: string | null;
+  divisionId: string | null;
   createdAt: Date;
   deletedAt: Date | null;
 }
@@ -92,6 +108,9 @@ export class Employee {
   readonly hasChildrenUnder18: boolean;
   readonly essaludLifeInsurance: boolean;
   readonly photoUrl: string | null;
+  readonly branchId: string | null;
+  readonly positionId: string | null;
+  readonly divisionId: string | null;
   readonly deletedAt: Date | null;
 
   private constructor(props: EmployeeProps) {
@@ -118,12 +137,18 @@ export class Employee {
     this.hasChildrenUnder18 = props.hasChildrenUnder18;
     this.essaludLifeInsurance = props.essaludLifeInsurance;
     this.photoUrl = props.photoUrl;
+    this.branchId = props.branchId;
+    this.divisionId = props.divisionId;
+    this.positionId = props.positionId;
     this.deletedAt = props.deletedAt;
   }
   static create(props: NewEmployeeProps, id: string, now: Date): Employee {
     const employee = new Employee({
       ...props,
       corporateEmail: normalizeEmail(props.corporateEmail),
+      branchId: normalizeId(props.branchId),
+      positionId: normalizeId(props.positionId),
+      divisionId: normalizeId(props.divisionId),
       id,
       status: 'ACTIVO',
       terminationDate: null,
@@ -147,10 +172,15 @@ export class Employee {
     if (changes.corporateEmail !== undefined) {
       changes.corporateEmail = normalizeEmail(changes.corporateEmail);
     }
+    for (const field of ASSIGNMENT_FIELDS) {
+      const value = changes[field];
+      if (value !== undefined) changes[field] = normalizeId(value);
+    }
     const candidate = new Employee({ ...this, ...changes });
     candidate.validate();
     return candidate;
   }
+
   terminate(date: Date): Employee {
     const candidate = new Employee({
       ...this,
@@ -177,6 +207,7 @@ export class Employee {
     this.assertNationality();
     this.assertStatusTerminationCoherence();
     this.assertDateRange();
+    this.assertAssignmentIds();
   }
   private assertDocument(): void {
     const pattern = DOCUMENT_PATTERNS[this.documentType];
@@ -254,6 +285,18 @@ export class Employee {
       throw new InvalidEmployeeDataError(
         'La fecha de cese no puede ser anterior a la fecha de ingreso',
       );
+    }
+  }
+  private assertAssignmentIds(): void {
+    // Las columnas son uuid: un valor mal formado que no pase por Zod (la
+    // importación de US-023) llegaría a Postgres como 22P02 y saldría un 500.
+    for (const field of ASSIGNMENT_FIELDS) {
+      const value = this[field];
+      if (value !== null && !UUID_PATTERN.test(value)) {
+        throw new InvalidEmployeeDataError(
+          `El campo ${field} debe ser un UUID`,
+        );
+      }
     }
   }
 }

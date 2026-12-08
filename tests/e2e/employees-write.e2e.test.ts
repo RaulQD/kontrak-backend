@@ -220,6 +220,9 @@ describe('US-020b: alta, edición y anulación de la ficha del empleado', () => 
         hasChildrenUnder18: false,
         essaludLifeInsurance: false,
         photoUrl: null,
+        branchId: null,
+        positionId: null,
+        divisionId: null,
       };
       const employee = Employee.create(props, randomUUID(), new Date());
       const correlationId = randomUUID();
@@ -549,6 +552,9 @@ describe('US-020b: alta, edición y anulación de la ficha del empleado', () => 
           hasChildrenUnder18: false,
           essaludLifeInsurance: false,
           photoUrl: null,
+          branchId: null,
+          positionId: null,
+          divisionId: null,
         },
         randomUUID(),
         new Date(),

@@ -5,6 +5,7 @@ import {
   ForbiddenError,
   ValidationError,
 } from '../../../../shared/utils/app-error-v2';
+import type { AssignmentKind } from '../types';
 
 // No hereda de NotFoundError: ese constructor arma el mensaje en inglés
 // (`${resource} not found`) y lo añadiría como sufijo al texto en español.
@@ -62,5 +63,29 @@ export class EmployeeHasContractsError extends ConflictError {
 export class DuplicateEmailError extends ConflictError {
   constructor(email: string) {
     super(`Ya existe un colaborador con el correo ${email}`);
+  }
+}
+/** Cómo se nombra cada pieza de la asignación en los mensajes (TASK-09). */
+const ASSIGNMENT_LABELS: Record<
+  AssignmentKind,
+  { noun: string; inactive: string }
+> = {
+  branch: { noun: 'La sede', inactive: 'inactiva' },
+  position: { noun: 'El puesto', inactive: 'inactivo' },
+  division: { noun: 'La división', inactive: 'inactiva' },
+};
+
+/** La sede, el puesto o la división no existe o está anulada (D2): 422. */
+export class AssignmentNotFoundError extends ValidationError {
+  constructor(kind: AssignmentKind, id: string) {
+    super(`${ASSIGNMENT_LABELS[kind].noun} ${id} no existe`);
+  }
+}
+
+/** La sede, el puesto o la división existe, pero con is_active = false (D2): 422. */
+export class AssignmentInactiveError extends ValidationError {
+  constructor(kind: AssignmentKind, id: string) {
+    const { noun, inactive } = ASSIGNMENT_LABELS[kind];
+    super(`${noun} ${id} está ${inactive}`);
   }
 }

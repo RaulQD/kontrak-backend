@@ -1,11 +1,19 @@
 import { EmployeeView } from '../../application/port/employee.repository.port';
 import { buildFullName } from '../../domain/full-name';
+import type { AssignmentNames } from '../assignment';
 import {
+  AssignmentKind,
   DocumentType,
   EmployeeStatus,
   MaritalStatus,
   Sex,
 } from '../../domain/types';
+
+/** Una pieza de la asignación vigente, con id y nombre (TASK-09, D5). */
+export interface AssignmentOutput {
+  id: string;
+  name: string;
+}
 
 /**
  * Contrato público de la ficha. Lo usan el detalle, cada elemento del
@@ -34,6 +42,10 @@ export interface EmployeeOutput {
   hireDate: string; // YYYY-MM-DD
   terminationDate: string | null; // YYYY-MM-DD
   status: EmployeeStatus;
+  // Asignación vigente (TASK-09): null si no la tiene.
+  branch: AssignmentOutput | null;
+  position: AssignmentOutput | null;
+  division: AssignmentOutput | null;
   photoUrl: string | null;
   createdAt: string; // ISO con hora
   updatedAt: string; // ISO con hora
@@ -50,7 +62,22 @@ const toDateOnlyOrNull = (d: Date | null): string | null =>
 export function toEmployeeOutput(
   view: EmployeeView,
   canReadSensitive: boolean,
+  names: AssignmentNames,
 ): EmployeeOutput {
+  const assignment = (
+    kind: AssignmentKind,
+    id: string | null,
+  ): AssignmentOutput | null => {
+    if (id === null) return null;
+    const name = names[kind].get(id);
+    // Con la FK, organization siempre tiene la fila: si falta el nombre, el
+    // caso de uso no llamó a loadAssignmentNames.
+    if (name === undefined) {
+      throw new Error(`La lectura de organization no trajo ${kind} ${id}`);
+    }
+    return { id, name };
+  };
+
   const output: EmployeeOutput = {
     id: view.id,
     employeeCode: view.employeeCode,
@@ -72,6 +99,9 @@ export function toEmployeeOutput(
     hireDate: toDateOnly(view.hireDate),
     terminationDate: toDateOnlyOrNull(view.terminationDate),
     status: view.status,
+    branch: assignment('branch', view.branchId),
+    position: assignment('position', view.positionId),
+    division: assignment('division', view.divisionId),
     photoUrl: view.photoUrl,
     createdAt: view.createdAt.toISOString(),
     updatedAt: view.updatedAt.toISOString(),

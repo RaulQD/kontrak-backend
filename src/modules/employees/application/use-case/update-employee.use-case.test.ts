@@ -1,4 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
+import {
+  ACTIVE_UNITS,
+  ORG,
+  makeOrganizationReader,
+  unit,
+} from '../../../../../tests/helpers/organization-reader-fake';
 import type {
   AuditContext,
   AuditEntry,
@@ -8,6 +14,8 @@ import {
   NewEmployeeProps,
 } from '../../domain/entities/employee.entity';
 import {
+  AssignmentInactiveError,
+  AssignmentNotFoundError,
   DuplicateDocumentError,
   DuplicateEmailError,
   DuplicateEmployeeCodeError,
@@ -61,6 +69,9 @@ const PROPS: NewEmployeeProps = {
   hasChildrenUnder18: false,
   essaludLifeInsurance: false,
   photoUrl: null,
+  branchId: null,
+  positionId: null,
+  divisionId: null,
 };
 
 const otro = (cambios: Partial<NewEmployeeProps>) =>
@@ -73,13 +84,14 @@ const otro = (cambios: Partial<NewEmployeeProps>) =>
  */
 const makeRepository = (
   opts: {
+    current?: Partial<NewEmployeeProps>;
     missing?: boolean;
     byDocument?: Employee;
     byCode?: Employee;
     byCorporateEmail?: Employee;
   } = {},
 ) => {
-  let saved = Employee.create(PROPS, ID, NOW);
+  let saved = Employee.create({ ...PROPS, ...opts.current }, ID, NOW);
   const toView = (e: Employee, { includeSensitive }: ReadOptions) => {
     const full: EmployeeView = { ...e, updatedAt: NOW };
     if (includeSensitive) return full;
@@ -116,10 +128,19 @@ const makeRepository = (
   };
 };
 
-const makeUseCase = (repository = makeRepository(), ubigeoExists = true) => {
+const makeUseCase = (
+  repository = makeRepository(),
+  ubigeoExists = true,
+  organization = makeOrganizationReader(),
+) => {
   const ubigeos = { exists: vi.fn().mockResolvedValue(ubigeoExists) };
-  const useCase = new UpdateEmployeeUseCase(repository, ubigeos, () => CONTEXT);
-  return { useCase, repository, ubigeos };
+  const useCase = new UpdateEmployeeUseCase(
+    repository,
+    ubigeos,
+    organization.reader,
+    () => CONTEXT,
+  );
+  return { useCase, repository, ubigeos, findUnits: organization.findUnits };
 };
 
 describe('UpdateEmployeeUseCase', () => {
@@ -392,6 +413,115 @@ describe('UpdateEmployeeUseCase', () => {
 
       expect(ubigeos.exists).not.toHaveBeenCalled();
       expect(repository.update.mock.calls[0]?.[1]).toEqual({ ubigeoId: null });
+    });
+  });
+
+  describe('asignación vigente (TASK-09)', () => {
+    const ASIGNADO = {
+      current: {
+        branchId: ORG.branch,
+        positionId: ORG.position,
+        divisionId: ORG.division,
+      },
+    };
+
+    it('cambiar el puesto: lo valida, escribe solo ese campo y lo audita', async () => {
+      const { useCase, repository, findUnits } = makeUseCase(
+        makeRepository({ current: { positionId: null } }),
+      );
+
+      const output = await useCase.execute(
+        ID,
+        { positionId: ORG.position },
+        ADMIN,
+      );
+
+      expect(findUnits).toHaveBeenCalledWith('position', [ORG.position]);
+      expect(repository.update.mock.calls[0]?.[1]).toEqual({
+        positionId: ORG.position,
+      });
+      expect(repository.update.mock.calls[0]?.[2]).toMatchObject({
+        oldValues: { positionId: null },
+        newValues: { positionId: ORG.position },
+      });
+      expect(output.position).toEqual({ id: ORG.position, name: 'CAJERO' });
+    });
+
+    it('a una sede inexistente: 422 y no escribe', async () => {
+      const { useCase, repository } = makeUseCase(
+        makeRepository(),
+        true,
+        makeOrganizationReader({}),
+      );
+
+      await expect(
+        useCase.execute(ID, { branchId: ORG.branch }, ADMIN),
+      ).rejects.toBeInstanceOf(AssignmentNotFoundError);
+      expect(repository.update).not.toHaveBeenCalled();
+    });
+
+    it('a una división inactiva: 422 y no escribe', async () => {
+      const { useCase, repository } = makeUseCase(
+        makeRepository(),
+        true,
+        makeOrganizationReader({
+          division: [unit(ORG.division, 'X', { isActive: false })],
+        }),
+      );
+
+      await expect(
+        useCase.execute(ID, { divisionId: ORG.division }, ADMIN),
+      ).rejects.toBeInstanceOf(AssignmentInactiveError);
+      expect(repository.update).not.toHaveBeenCalled();
+    });
+
+    it('conserva una sede que se desactivó después: un PATCH de otro campo no falla (D3)', async () => {
+      const { useCase, repository } = makeUseCase(
+        makeRepository(ASIGNADO),
+        true,
+        makeOrganizationReader({
+          ...ACTIVE_UNITS,
+          branch: [unit(ORG.branch, 'PLAYA LARCOMAR', { isActive: false })],
+        }),
+      );
+
+      const output = await useCase.execute(ID, { phone: '987654321' }, ADMIN);
+
+      // La sede está inactiva: si se validara, el PATCH fallaría con 422.
+      expect(repository.update).toHaveBeenCalledTimes(1);
+      expect(output.branch).toEqual({ id: ORG.branch, name: 'PLAYA LARCOMAR' });
+    });
+
+    it('null quita solo esa asignación', async () => {
+      const { useCase, repository } = makeUseCase(makeRepository(ASIGNADO));
+
+      const output = await useCase.execute(ID, { branchId: null }, ADMIN);
+
+      expect(repository.update.mock.calls[0]?.[1]).toEqual({ branchId: null });
+      expect(output.branch).toBeNull();
+      expect(output.position).toEqual({ id: ORG.position, name: 'CAJERO' });
+    });
+
+    it('el mismo id en mayúsculas no cuenta como cambio: no escribe ni audita', async () => {
+      const { useCase, repository } = makeUseCase(makeRepository(ASIGNADO));
+
+      await useCase.execute(ID, { branchId: ORG.branch.toUpperCase() }, ADMIN);
+
+      expect(repository.update).not.toHaveBeenCalled();
+    });
+
+    it('un id nuevo en mayúsculas se escribe en minúsculas', async () => {
+      const { useCase, repository } = makeUseCase(makeRepository(ASIGNADO));
+
+      await useCase.execute(
+        ID,
+        { branchId: ORG.otherBranch.toUpperCase() },
+        ADMIN,
+      );
+
+      expect(repository.update.mock.calls[0]?.[1]).toEqual({
+        branchId: ORG.otherBranch,
+      });
     });
   });
 });

@@ -27,6 +27,9 @@ const makeRow = (over: Partial<EmployeeRow> = {}): EmployeeRow => ({
   terminationDate: null,
   status: 'ACTIVO',
   photoUrl: null,
+  branchId: null,
+  positionId: null,
+  divisionId: null,
   createdAt: new Date('2026-08-17T15:00:00.000Z'),
   updatedAt: new Date('2026-08-18T15:00:00.000Z'),
   deletedAt: null,
@@ -83,11 +86,14 @@ const PROPS: NewEmployeeProps = {
   hasChildrenUnder18: true,
   essaludLifeInsurance: false,
   photoUrl: null,
+  branchId: null,
+  positionId: null,
+  divisionId: null,
 };
 const ID = '7d0b6c0e-0a0e-4f9b-9a57-2f4b6d1c3e10';
 const CREATED_AT = new Date('2026-08-17T15:00:00.000Z');
 
-/** Las 24 columnas que escribe la app: todas menos full_name y updated_at. */
+/** Las 27 columnas que escribe la app: todas menos full_name y updated_at. */
 const COLUMNAS_ESCRITAS = [
   'id',
   'employeeCode',
@@ -111,6 +117,9 @@ const COLUMNAS_ESCRITAS = [
   'hasChildrenUnder18',
   'essaludLifeInsurance',
   'photoUrl',
+  'branchId',
+  'positionId',
+  'divisionId',
   'createdAt',
   'deletedAt',
 ];
@@ -196,5 +205,46 @@ describe('EmployeeMapper.toUpdateData', () => {
     expect(EmployeeMapper.toUpdateData({ phone: '999888777' })).toEqual({
       phone: '999888777',
     });
+  });
+});
+
+describe('EmployeeMapper: asignación vigente (TASK-09)', () => {
+  // Con letras: así se nota si algún paso cambia mayúsculas o minúsculas.
+  const BRANCH = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
+  const POSITION = 'b1c2d3e4-f5a6-4b7c-9d8e-1f2a3b4c5d6e';
+  const DIVISION = 'c1d2e3f4-a5b6-4c7d-ae9f-2a3b4c5d6e7f';
+  const ASIGNACION = {
+    branchId: BRANCH,
+    positionId: POSITION,
+    divisionId: DIVISION,
+  };
+  const fullRow = (): EmployeeFullRow => ({
+    ...makeRow(ASIGNACION),
+    hasChildrenUnder18: false,
+    essaludLifeInsurance: false,
+  });
+
+  it('toView copia los tres ids de la fila', () => {
+    expect(EmployeeMapper.toView(makeRow(ASIGNACION))).toMatchObject(
+      ASIGNACION,
+    );
+  });
+
+  it('toEntity los lleva a la entidad', () => {
+    expect(EmployeeMapper.toEntity(fullRow())).toMatchObject(ASIGNACION);
+  });
+
+  it('toPersistence los escribe', () => {
+    const data = EmployeeMapper.toPersistence(
+      EmployeeMapper.toEntity(fullRow()),
+    );
+
+    expect(data).toMatchObject(ASIGNACION);
+  });
+
+  it('toUpdateData pasa los ids y el null que quita la asignación', () => {
+    expect(
+      EmployeeMapper.toUpdateData({ branchId: null, positionId: POSITION }),
+    ).toEqual({ branchId: null, positionId: POSITION });
   });
 });

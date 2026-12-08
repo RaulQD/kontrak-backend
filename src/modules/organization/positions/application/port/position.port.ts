@@ -28,3 +28,6 @@ export interface IPositionRepository {
   softDelete(id: string, deletedAt: Date, audit: AuditEntry): Promise<void>;
   isInUse(positionId: string): Promise<boolean>;
 }
+export interface IPositionEmployeesReader {
+  hasEmployeesInPosition(positionId: string): Promise<boolean>;
+}

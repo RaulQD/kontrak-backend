@@ -17,6 +17,7 @@ import {
 } from '../../../domain/errors/branch.error';
 import { BranchMapper } from '../mapper/branches.mapper';
 import { isRecordNotFound, violatedUniqueIndex } from '../prisma-error';
+import type { UnitRef } from '../../../../unit-ref';
 
 const escapeLike = (value: string): string => value.replace(/[\\%_]/g, '\\$&');
 
@@ -113,6 +114,20 @@ export class PrismaBranchRepository implements IBranchRepository {
       if (isRecordNotFound(error)) throw new BranchNotFoundError(id);
       throw error;
     }
+  }
+
+  async findRefs(ids: readonly string[]): Promise<UnitRef[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.branch.findMany({
+      where: { id: { in: [...ids] } }, // incluye inactivas y anuladas
+      select: { id: true, name: true, isActive: true, deletedAt: true },
+    });
+    return rows.map(({ id, name, isActive, deletedAt }) => ({
+      id,
+      name,
+      isActive,
+      annulled: deletedAt !== null,
+    }));
   }
   async isInUse(id: string): Promise<boolean> {
     // Cuenta los contratos en cualquier estado: siguen siendo rastro legal.

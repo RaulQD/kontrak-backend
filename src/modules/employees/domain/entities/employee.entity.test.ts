@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Employee, NewEmployeeProps } from './employee.entity';
 import {
+  AssignmentInactiveError,
+  AssignmentNotFoundError,
   EmployeeNotFoundError,
   InvalidEmployeeDataError,
 } from '../errors/employee.error';
@@ -28,6 +30,9 @@ const makeProps = (over: Partial<NewEmployeeProps> = {}): NewEmployeeProps => ({
   hasChildrenUnder18: false,
   essaludLifeInsurance: false,
   photoUrl: null,
+  branchId: null,
+  positionId: null,
+  divisionId: null,
   ...over,
 });
 
@@ -164,6 +169,111 @@ describe('Employee', () => {
     it('arma el nombre completo con la fórmula de la columna full_name', () => {
       expect(makeEmployee().fullName()).toBe('MARIA ELENA QUISPE ROJAS');
     });
+  });
+});
+
+describe('asignación vigente (TASK-09)', () => {
+  // Con letras a propósito: un id solo de dígitos no cambia con toUpperCase()
+  // y el test de minúsculas pasaría aunque la entidad no normalizara.
+  const BRANCH = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
+  const POSITION = 'b1c2d3e4-f5a6-4b7c-9d8e-1f2a3b4c5d6e';
+  const DIVISION = 'c1d2e3f4-a5b6-4c7d-ae9f-2a3b4c5d6e7f';
+  const asignado = () =>
+    makeEmployee({
+      branchId: BRANCH,
+      positionId: POSITION,
+      divisionId: DIVISION,
+    });
+
+  it('el alta conserva los tres ids', () => {
+    expect(asignado()).toMatchObject({
+      branchId: BRANCH,
+      positionId: POSITION,
+      divisionId: DIVISION,
+    });
+  });
+
+  it('sin asignación, los tres quedan en null', () => {
+    expect(makeEmployee()).toMatchObject({
+      branchId: null,
+      positionId: null,
+      divisionId: null,
+    });
+  });
+
+  it('guarda los ids en minúsculas, como los devuelve Postgres', () => {
+    expect(BRANCH.toUpperCase()).not.toBe(BRANCH);
+    const employee = makeEmployee({ branchId: BRANCH.toUpperCase() });
+    expect(employee.branchId).toBe(BRANCH);
+    expect(
+      asignado().withPatch({ positionId: POSITION.toUpperCase() }).positionId,
+    ).toBe(POSITION);
+  });
+
+  it('withPatch con null quita solo esa asignación', () => {
+    const next = asignado().withPatch({ branchId: null });
+    expect(next).toMatchObject({
+      branchId: null,
+      positionId: POSITION,
+      divisionId: DIVISION,
+    });
+  });
+
+  it('withPatch sin la clave no toca la asignación', () => {
+    const next = asignado().withPatch({ phone: '999000111' });
+    expect(next).toMatchObject({
+      branchId: BRANCH,
+      positionId: POSITION,
+      divisionId: DIVISION,
+    });
+  });
+
+  it.each(['branchId', 'positionId', 'divisionId'] as const)(
+    'un %s que no es UUID lanza InvalidEmployeeDataError',
+    (field) => {
+      expect(() => makeEmployee({ [field]: 'abc' })).toThrow(
+        InvalidEmployeeDataError,
+      );
+      expect(() => asignado().withPatch({ [field]: '123' })).toThrow(
+        `El campo ${field} debe ser un UUID`,
+      );
+    },
+  );
+
+  it('el cese conserva la asignación', () => {
+    const cesado = asignado().terminate(new Date('2026-12-31T00:00:00.000Z'));
+    expect(cesado).toMatchObject({
+      status: 'CESADO',
+      branchId: BRANCH,
+      positionId: POSITION,
+      divisionId: DIVISION,
+    });
+  });
+});
+
+describe('errores de asignación (TASK-09)', () => {
+  const ID_ORG = '44444444-4444-4444-8444-444444444444';
+
+  it.each([
+    ['branch', `La sede ${ID_ORG} no existe`],
+    ['position', `El puesto ${ID_ORG} no existe`],
+    ['division', `La división ${ID_ORG} no existe`],
+  ] as const)('AssignmentNotFoundError(%s) responde 422', (kind, message) => {
+    const error = new AssignmentNotFoundError(kind, ID_ORG);
+    expect(error.message).toBe(message);
+    expect(error.statusCode).toBe(422);
+    expect(error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it.each([
+    ['branch', `La sede ${ID_ORG} está inactiva`],
+    ['position', `El puesto ${ID_ORG} está inactivo`],
+    ['division', `La división ${ID_ORG} está inactiva`],
+  ] as const)('AssignmentInactiveError(%s) responde 422', (kind, message) => {
+    const error = new AssignmentInactiveError(kind, ID_ORG);
+    expect(error.message).toBe(message);
+    expect(error.statusCode).toBe(422);
+    expect(error.code).toBe('VALIDATION_ERROR');
   });
 });
 

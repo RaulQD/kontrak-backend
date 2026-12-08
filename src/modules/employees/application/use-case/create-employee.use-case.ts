@@ -18,6 +18,7 @@ import {
   SENSITIVE_FIELDS,
 } from '../../domain/sensitive-fields';
 import { ActorContext } from '../../domain/types';
+import { assertAssignable, loadAssignmentNames } from '../assignment';
 import {
   CreateEmployeeInput,
   toNewEmployeeProps,
@@ -27,10 +28,12 @@ import {
   IEmployeeRepository,
   IUbigeoReader,
 } from '../port/employee.repository.port';
+import { IOrganizationReader } from '../port/organization-reader.port';
 
 export class CreateEmployeeUseCase {
   constructor(
     private readonly ubigeoReader: IUbigeoReader,
+    private readonly organizationReader: IOrganizationReader,
     private readonly employeeRepository: IEmployeeRepository,
     private readonly auditContextProvider: AuditContextProvider,
     private readonly newId: () => string = () => crypto.randomUUID(),
@@ -56,6 +59,8 @@ export class CreateEmployeeUseCase {
     ) {
       throw new UbigeoNotFoundError(employee.ubigeoId);
     }
+    // Sede, puesto y división: existen y están activos (TASK-09).
+    await assertAssignable(this.organizationReader, employee);
     const owner = await this.employeeRepository.findByDocument(
       employee.documentType,
       employee.documentNumber,
@@ -88,7 +93,8 @@ export class CreateEmployeeUseCase {
     if (!view) {
       throw new EmployeeNotFoundError(employee.id);
     }
-    return toEmployeeOutput(view, includeSensitive);
+    const names = await loadAssignmentNames(this.organizationReader, [view]);
+    return toEmployeeOutput(view, includeSensitive, names);
   }
 
   private assertCanWriteSensitive(

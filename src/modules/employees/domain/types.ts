@@ -1,6 +1,5 @@
 // El dominio no importa Prisma: declara sus propios tipos y el mapper traduce.
 export type DocumentType = 'DNI' | 'CE' | 'PASAPORTE' | 'PTP';
-
 export type EmployeeStatus =
   | 'ACTIVO'
   | 'CESADO'
@@ -17,6 +16,11 @@ export type MaritalStatus =
   | 'CONVIVIENTE'
   | 'VIUDO';
 
+/**
+ * Las tres piezas de la asignación vigente del colaborador (TASK-09). Las
+ * tablas son de organization; employees solo guarda los ids.
+ */
+export type AssignmentKind = 'branch' | 'position' | 'division';
 /**
  * Campos de la ficha que un PATCH puede tocar. Los nombres coinciden con
  * `EmployeeProps`: si divergen, `withPatch` ignora el campo en silencio.
@@ -45,6 +49,9 @@ export interface EmployeeUpdatePatch {
   hasChildrenUnder18?: boolean;
   essaludLifeInsurance?: boolean;
   photoUrl?: string | null;
+  branchId?: string | null;
+  positionId?: string | null;
+  divisionId?: string | null;
 }
 
 export interface EmployeeFilters {

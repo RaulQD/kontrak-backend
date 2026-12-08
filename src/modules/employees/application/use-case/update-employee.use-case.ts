@@ -13,6 +13,7 @@ import {
   SENSITIVE_FIELDS,
 } from '../../domain/sensitive-fields';
 import { ActorContext } from '../../domain/types';
+import { assertAssignable, loadAssignmentNames } from '../assignment';
 import { EmployeeOutput, toEmployeeOutput } from '../dto/employee.dto';
 import {
   EmployeeUpdateInput,
@@ -27,11 +28,13 @@ import {
   AuditContextProvider,
   AuditValues,
 } from '../../../../shared/audit/audit-entry';
+import { IOrganizationReader } from '../port/organization-reader.port';
 
 export class UpdateEmployeeUseCase {
   constructor(
     private readonly employeeRepository: IEmployeeRepository,
     private readonly ubigeoReader: IUbigeoReader,
+    private readonly organizationReader: IOrganizationReader,
     private readonly auditContext: AuditContextProvider,
   ) {}
 
@@ -66,6 +69,10 @@ export class UpdateEmployeeUseCase {
     // Se escribe el correo como lo normalizó la entidad, no como llegó.
     if (patch.corporateEmail !== undefined)
       patch.corporateEmail = next.corporateEmail;
+    // Igual con la asignación: los ids van en minúsculas, como los normalizó.
+    for (const field of ['branchId', 'positionId', 'divisionId'] as const) {
+      if (patch[field] !== undefined) patch[field] = next[field];
+    }
 
     // 4. Reglas que necesitan la base de datos, solo si el dato cambió.
     if (
@@ -75,6 +82,8 @@ export class UpdateEmployeeUseCase {
     ) {
       throw new UbigeoNotFoundError(next.ubigeoId);
     }
+    // Sede, puesto y división: solo se consulta lo que cambió (D3).
+    await assertAssignable(this.organizationReader, next, current);
 
     //VALIDAR TIPO DE DOCUMENTO Y NRO DE DOCUENTO
     const changed =
@@ -134,7 +143,8 @@ export class UpdateEmployeeUseCase {
       includeSensitive,
     });
     if (!view) throw new EmployeeNotFoundError(id);
-    return toEmployeeOutput(view, includeSensitive);
+    const names = await loadAssignmentNames(this.organizationReader, [view]);
+    return toEmployeeOutput(view, includeSensitive, names);
   }
 
   private auditEntry(
