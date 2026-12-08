@@ -38,12 +38,15 @@ type FakeOptions = {
   current?: Position | null;
   nameOwner?: PositionNameOwner | null;
   inUse?: boolean;
+  /** Algún colaborador no anulado tiene asignado el puesto (TASK-09). */
+  hasEmployees?: boolean;
 };
 
 export const makeFakes = ({
   current = null,
   nameOwner = null,
   inUse = false,
+  hasEmployees = false,
 }: FakeOptions = {}) => {
   // Lo guardado vuelve con la fecha que pondría la base.
   const saved = async (position: Position) =>
@@ -63,8 +66,12 @@ export const makeFakes = ({
     softDelete: vi.fn().mockResolvedValue(undefined),
     isInUse: vi.fn().mockResolvedValue(inUse),
   };
+  const employeeUsage = {
+    hasEmployeesInPosition: vi.fn().mockResolvedValue(hasEmployees),
+  };
   return {
     repository,
+    employeeUsage,
     asRepository: repository as unknown as IPositionRepository,
   };
 };

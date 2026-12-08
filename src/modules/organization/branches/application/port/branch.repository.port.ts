@@ -25,7 +25,7 @@ export interface IBranchRepository {
   create(branch: Branch, audit: AuditEntry): Promise<Branch>;
   update(branch: Branch, audit: AuditEntry): Promise<Branch>;
   softDelete(id: string, deletedAt: Date, audit: AuditEntry): Promise<void>;
-  /** Hoy: algún contrato la usa. TASK-09 agrega los colaboradores. */
+  /** Algún contrato la usa, en cualquier estado. Los colaboradores los responde IBranchEmployeesReader. */
   isInUse(id: string): Promise<boolean>;
 }
 

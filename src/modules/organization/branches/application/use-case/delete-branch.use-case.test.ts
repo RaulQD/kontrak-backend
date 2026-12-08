@@ -17,6 +17,7 @@ const NOW = new Date('2026-12-30T10:00:00.000Z');
 const makeUseCase = (fakes: ReturnType<typeof makeFakes>) =>
   new DeleteBranchUseCase(
     fakes.asRepository,
+    fakes.employeeUsage,
     () => CONTEXT,
     () => NOW,
   );
@@ -33,6 +34,25 @@ describe('DeleteBranchUseCase', () => {
     const fakes = makeFakes({ current: makeBranch(), inUse: true });
     await expect(makeUseCase(fakes).execute(BRANCH_ID)).rejects.toThrow(
       BranchInUseError,
+    );
+    expect(fakes.repository.softDelete).not.toHaveBeenCalled();
+  });
+
+  it('con contratos ya no pregunta por los colaboradores', async () => {
+    const fakes = makeFakes({ current: makeBranch(), inUse: true });
+    await expect(makeUseCase(fakes).execute(BRANCH_ID)).rejects.toThrow(
+      BranchInUseError,
+    );
+    expect(fakes.employeeUsage.hasEmployeesInBranch).not.toHaveBeenCalled();
+  });
+
+  it('409 si algún colaborador tiene asignada la sede, y no la anula (TASK-09)', async () => {
+    const fakes = makeFakes({ current: makeBranch(), hasEmployees: true });
+    await expect(makeUseCase(fakes).execute(BRANCH_ID)).rejects.toThrow(
+      'La sede tiene contratos o colaboradores asociados: no se puede anular',
+    );
+    expect(fakes.employeeUsage.hasEmployeesInBranch).toHaveBeenCalledWith(
+      BRANCH_ID,
     );
     expect(fakes.repository.softDelete).not.toHaveBeenCalled();
   });

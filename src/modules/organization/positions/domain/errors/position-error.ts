@@ -26,7 +26,9 @@ export class DuplicatePositionNameError extends ConflictError {
 
 export class PositionInUseError extends ConflictError {
   constructor() {
-    super('El puesto tiene contratos asociados: no se puede anular');
+    super(
+      'El puesto tiene contratos o colaboradores asociados: no se puede anular',
+    );
   }
 }
 

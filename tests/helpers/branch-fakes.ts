@@ -38,6 +38,8 @@ type FakeOptions = {
   codeOwner?: BranchCodeOwner | null;
   inUse?: boolean;
   ubigeoExists?: boolean;
+  /** Algún colaborador no anulado tiene asignada la sede (TASK-09). */
+  hasEmployees?: boolean;
 };
 
 export const makeFakes = ({
@@ -45,6 +47,7 @@ export const makeFakes = ({
   codeOwner = null,
   inUse = false,
   ubigeoExists = true,
+  hasEmployees = false,
 }: FakeOptions = {}) => {
   // Lo guardado vuelve con la fecha que pondría la base.
   const saved = async (branch: Branch) =>
@@ -64,9 +67,13 @@ export const makeFakes = ({
     isInUse: vi.fn().mockResolvedValue(inUse),
   };
   const ubigeoReader = { exists: vi.fn().mockResolvedValue(ubigeoExists) };
+  const employeeUsage = {
+    hasEmployeesInBranch: vi.fn().mockResolvedValue(hasEmployees),
+  };
   return {
     repository,
     ubigeoReader,
+    employeeUsage,
     asRepository: repository as unknown as IBranchRepository,
     asUbigeoReader: ubigeoReader as unknown as IUbigeoReader,
   };

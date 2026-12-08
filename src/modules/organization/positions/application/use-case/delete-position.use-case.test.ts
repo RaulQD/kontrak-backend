@@ -16,6 +16,7 @@ import { DeletePositionUseCase } from './delete-position.use-case';
 const makeUseCase = (fakes: ReturnType<typeof makeFakes>) =>
   new DeletePositionUseCase(
     fakes.asRepository,
+    fakes.employeeUsage,
     () => CONTEXT,
     () => SAVED_AT,
   );
@@ -33,6 +34,25 @@ describe('DeletePositionUseCase', () => {
     const fakes = makeFakes({ current: makePosition(), inUse: true });
     await expect(makeUseCase(fakes).execute(POSITION_ID)).rejects.toThrow(
       PositionInUseError,
+    );
+    expect(fakes.repository.softDelete).not.toHaveBeenCalled();
+  });
+
+  it('con contratos ya no pregunta por los colaboradores', async () => {
+    const fakes = makeFakes({ current: makePosition(), inUse: true });
+    await expect(makeUseCase(fakes).execute(POSITION_ID)).rejects.toThrow(
+      PositionInUseError,
+    );
+    expect(fakes.employeeUsage.hasEmployeesInPosition).not.toHaveBeenCalled();
+  });
+
+  it('409 si algún colaborador tiene asignado el puesto, y no lo anula (TASK-09)', async () => {
+    const fakes = makeFakes({ current: makePosition(), hasEmployees: true });
+    await expect(makeUseCase(fakes).execute(POSITION_ID)).rejects.toThrow(
+      'El puesto tiene contratos o colaboradores asociados: no se puede anular',
+    );
+    expect(fakes.employeeUsage.hasEmployeesInPosition).toHaveBeenCalledWith(
+      POSITION_ID,
     );
     expect(fakes.repository.softDelete).not.toHaveBeenCalled();
   });

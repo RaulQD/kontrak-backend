@@ -402,7 +402,7 @@ describe('US-033: /api/organization/branches', () => {
       const res = await anular(usada.id).expect(409);
 
       expect(res.body.message).toBe(
-        'La sede tiene contratos asociados: no se puede anular',
+        'La sede tiene contratos o colaboradores asociados: no se puede anular',
       );
       const fila = await prisma.branch.findUniqueOrThrow({
         where: { id: usada.id },

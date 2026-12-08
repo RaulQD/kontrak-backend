@@ -471,7 +471,7 @@ describe('US-035: /api/organization/positions', () => {
       const res = await anular(usado.id).expect(409);
 
       expect(res.body.message).toBe(
-        'El puesto tiene contratos asociados: no se puede anular',
+        'El puesto tiene contratos o colaboradores asociados: no se puede anular',
       );
       const fila = await prisma.position.findUniqueOrThrow({
         where: { id: usado.id },
