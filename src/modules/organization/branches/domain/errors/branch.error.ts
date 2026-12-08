@@ -25,7 +25,9 @@ export class DuplicateBranchCodeError extends ConflictError {
 }
 export class BranchInUseError extends ConflictError {
   constructor() {
-    super('La sede tiene contratos asociados: no se puede anular');
+    super(
+      'La sede tiene contratos o colaboradores asociados: no se puede anular',
+    );
   }
 }
 

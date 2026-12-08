@@ -37,3 +37,15 @@ const employeeController = new EmployeeController(
 );
 
 export const employeesRouter = EmployeeRouter(employeeController);
+
+/**
+ * Para organization: ¿algún colaborador no anulado usa esta sede o puesto?
+ * Cumple sus puertos IBranchEmployeesReader e IPositionEmployeesReader por
+ * tipado estructural, y lo conecta app.ts (D10): organization no importa
+ * employees, así no hay ciclo.
+ */
+export const employeeAssignments = {
+  hasEmployeesInBranch: (id: string) => employeeRepository.existsInBranch(id),
+  hasEmployeesInPosition: (id: string) =>
+    employeeRepository.existsInPosition(id),
+};

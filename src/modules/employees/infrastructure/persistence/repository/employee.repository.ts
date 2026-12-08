@@ -187,4 +187,22 @@ export class PrismaEmployeeRepository implements IEmployeeRepository {
     if (isRecordNotFound(error)) return new EmployeeNotFoundError(employee.id);
     return error;
   }
+  // Métodos de la clase, no del puerto IEmployeeRepository: solo los usa
+  // organization, por employeeAssignments en index.ts (TASK-09, D9).
+  // Cuentan vigentes y cesados; los anulados no.
+  async existsInBranch(branchId: string): Promise<boolean> {
+    const row = await this.prisma.employee.findFirst({
+      where: { branchId, deletedAt: null },
+      select: { id: true },
+    });
+    return row !== null;
+  }
+
+  async existsInPosition(positionId: string): Promise<boolean> {
+    const row = await this.prisma.employee.findFirst({
+      where: { positionId, deletedAt: null },
+      select: { id: true },
+    });
+    return row !== null;
+  }
 }

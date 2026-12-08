@@ -31,6 +31,8 @@ import { PositionController } from './positions/presentation/controller/position
 import { PositionRouter } from './positions/presentation/routes/position.routes';
 import { PrismaDivisionRepository } from './divisions/infrastructure/persistence/repository/divisions.repository';
 import type { UnitRef } from './unit-ref';
+import { IBranchEmployeesReader } from './branches/application/port/branch.repository.port';
+import { IPositionEmployeesReader } from './positions/application/port/position.port';
 
 // Composition root de organization: el único archivo que otros módulos (y
 // app.ts) importan. Cada submódulo arma su router; aquí se montan juntos.
@@ -54,38 +56,10 @@ const ubigeoRouter = UbigeoRouter(
     new ListDistrictsUseCase(ubigeoCatalog),
   ),
 );
-
-// Sedes (US-033)
+// Repositorios de sedes, puestos y divisiones. Quedan a nivel de módulo
+// porque organizationUnits los usa en cuanto employees importa este archivo.
 const branchRepository = new PrismaBranchRepository(prisma);
-const branchRouter = BranchRouter(
-  new BranchController(
-    new ListBranchesUseCase(branchRepository),
-    new GetBranchUseCase(branchRepository),
-    new CreateBranchUseCase(
-      branchRepository,
-      ubigeoCatalog,
-      currentAuditContext,
-    ),
-    new UpdateBranchUseCase(
-      branchRepository,
-      ubigeoCatalog,
-      currentAuditContext,
-    ),
-    new DeleteBranchUseCase(branchRepository, currentAuditContext),
-  ),
-);
-
-// Puestos (US-035)
 const positionRepository = new PrismaPositionRepository(prisma);
-const positionRouter = PositionRouter(
-  new PositionController(
-    new ListPositionsUseCase(positionRepository),
-    new GetPositionUseCase(positionRepository),
-    new CreatePositionUseCase(positionRepository, currentAuditContext),
-    new UpdatePositionUseCase(positionRepository, currentAuditContext),
-    new DeletePositionUseCase(positionRepository, currentAuditContext),
-  ),
-);
 const divisionRepository = new PrismaDivisionRepository(prisma);
 const unitReaders = {
   branch: branchRepository,
@@ -93,12 +67,67 @@ const unitReaders = {
   division: divisionRepository,
 } as const;
 
-/** Se monta en /api/organization (src/app.ts). */
-export const organizationRouter: Router = Router();
-organizationRouter.use('/employer', employerRouter);
-organizationRouter.use('/branches', branchRouter);
-organizationRouter.use('/ubigeo', ubigeoRouter);
-organizationRouter.use('/positions', positionRouter);
+/** Lo que organization necesita de afuera para armar sus rutas (TASK-09). */
+export interface OrganizationDeps {
+  /**
+   * ¿Algún colaborador usa la sede o el puesto? Lo implementa employees y lo
+   * inyecta app.ts (D10): organization no importa employees, así no hay ciclo.
+   */
+  employeeUsage: IBranchEmployeesReader & IPositionEmployeesReader;
+}
+
+/**
+ * Arma el router de /api/organization (src/app.ts). Es una fábrica, y no una
+ * constante, porque sedes y puestos necesitan employeeUsage para anular.
+ */
+export const buildOrganizationRouter = ({
+  employeeUsage,
+}: OrganizationDeps): Router => {
+  // Sedes (US-033)
+  const branchRouter = BranchRouter(
+    new BranchController(
+      new ListBranchesUseCase(branchRepository),
+      new GetBranchUseCase(branchRepository),
+      new CreateBranchUseCase(
+        branchRepository,
+        ubigeoCatalog,
+        currentAuditContext,
+      ),
+      new UpdateBranchUseCase(
+        branchRepository,
+        ubigeoCatalog,
+        currentAuditContext,
+      ),
+      new DeleteBranchUseCase(
+        branchRepository,
+        employeeUsage,
+        currentAuditContext,
+      ),
+    ),
+  );
+
+  // Puestos (US-035)
+  const positionRouter = PositionRouter(
+    new PositionController(
+      new ListPositionsUseCase(positionRepository),
+      new GetPositionUseCase(positionRepository),
+      new CreatePositionUseCase(positionRepository, currentAuditContext),
+      new UpdatePositionUseCase(positionRepository, currentAuditContext),
+      new DeletePositionUseCase(
+        positionRepository,
+        employeeUsage,
+        currentAuditContext,
+      ),
+    ),
+  );
+
+  const router = Router();
+  router.use('/employer', employerRouter);
+  router.use('/branches', branchRouter);
+  router.use('/ubigeo', ubigeoRouter);
+  router.use('/positions', positionRouter);
+  return router;
+};
 
 /**
  * Sedes, puestos y divisiones para otros módulos (TASK-09). Devuelve también
