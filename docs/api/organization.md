@@ -337,6 +337,8 @@ Content-Type: application/json
 
 **404**: no existe o ya estaba anulada. **422**: el id no es un UUID.
 
+La anulación no se puede deshacer desde la API: ver [Recuperar una sede o un puesto anulados](#recuperar-una-sede-o-un-puesto-anulados).
+
 ### Auditoría de sedes
 
 Cada alta, edición y anulación escribe una fila en `audit_logs` en la misma transacción, con `entity_type = branches` y `entity_id` igual al id de la sede:
@@ -698,6 +700,8 @@ Un cuerpo vacío responde `{ "field": "body", "message": "Debe enviar al menos u
 
 **404**: no existe o ya estaba anulado. **422**: el id no es un UUID.
 
+La anulación no se puede deshacer desde la API: ver [Recuperar una sede o un puesto anulados](#recuperar-una-sede-o-un-puesto-anulados).
+
 ### Auditoría de puestos
 
 Cada alta, edición y anulación escribe una fila en `audit_logs` en la misma transacción, con `entity_type = positions` y `entity_id` igual al id del puesto:
@@ -709,6 +713,50 @@ Cada alta, edición y anulación escribe una fila en `audit_logs` en la misma tr
 | `DELETE` | `DELETE` | `{ "deletedAt": null }` → `{ "deletedAt": "<fecha>" }` |
 
 Un `PATCH` sin cambios, un 409 o un 422 no escriben auditoría.
+
+---
+
+## Recuperar una sede o un puesto anulados
+
+La API no tiene una ruta para deshacer una anulación. Queda anotada como US-090 en la bolsa de opcionales (`docs/scrum/07-sprints-etapas-3-6.md` §6.2), y entra si las anulaciones por error pasan seguido o RR. HH. la pide. Mientras tanto:
+
+- **El front pide confirmación antes de anular**, con un mensaje como *«Esta acción no se puede deshacer desde la aplicación»*.
+- **Si se anuló por error**, alguien con acceso a la base la recupera con SQL. No hay choques: el código de una sede y el nombre de un puesto siguen ocupados mientras están anulados, así que nadie pudo tomarlos. La fila vuelve tal cual, con su id y su historial.
+
+1. Buscar el id, las más recientes primero. También está en la fila `DELETE` de `audit_logs`.
+
+   ```sql
+   SELECT id, code, name, deleted_at
+   FROM branches                          -- o positions
+   WHERE deleted_at IS NOT NULL
+   ORDER BY deleted_at DESC;
+   ```
+
+2. Recuperarla y escribir su fila de auditoría en la misma transacción. Para un puesto, cambia `branches` por `positions` en las tres líneas marcadas con `-- ←`.
+
+   ```sql
+   BEGIN;
+   WITH previous AS (
+     SELECT id, deleted_at
+     FROM branches                                              -- ←
+     WHERE id = '<id>' AND deleted_at IS NOT NULL
+   ), restored AS (
+     UPDATE branches AS t SET deleted_at = NULL, updated_at = now()   -- ←
+     FROM previous WHERE t.id = previous.id
+     RETURNING t.id, previous.deleted_at
+   )
+   INSERT INTO audit_logs (id, actor_user_id, action, entity_type, entity_id, old_values, new_values)
+   SELECT gen_random_uuid(), NULL, 'UPDATE', 'branches', id::text,     -- ←
+          jsonb_build_object('deletedAt', to_char(deleted_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')),
+          jsonb_build_object('deletedAt', NULL)
+   FROM restored;
+   COMMIT;
+   ```
+
+   - `INSERT 0 1`: se recuperó.
+   - `INSERT 0 0`: el id no existe o no estaba anulado; no cambió nada.
+
+La fila de auditoría queda con `action = UPDATE`, `actor_user_id` nulo (es una operación manual) y `{ "deletedAt": "<fecha>" }` → `{ "deletedAt": null }`. Después de recuperarla, la sede o el puesto vuelven a aparecer en el listado y en `GET /:id`.
 
 ---
 

@@ -34,7 +34,7 @@ Las reglas legales citadas (tasas, topes, plazos) se validan con el contador de 
 | 28 | 29/11 – 10/12 | 5 | **MVP-4:** planilla cuadrada contra la real | US-073, TASK-18 | 8 |
 | 29 | 13/12 – 24/12 | 6 | Operación y primer reporte | US-084, US-085, US-077 | 8 |
 
-Total: 137 puntos. Quedan 47 puntos en la bolsa de opcionales (§6).
+Total: 137 puntos. Quedan 49 puntos en la bolsa de opcionales (§6).
 
 ---
 
@@ -871,12 +871,15 @@ Historias sin sprint asignado. Entran cuando un sprint cierra antes de tiempo o 
 | US-087 (nueva) | Cuenta de usuario del colaborador, con sus roles | 3 | TASK-09 |
 | US-088 (nueva) | Contraseña temporal y cambio obligatorio en el primer ingreso | 2 | US-087 |
 | US-089 (nueva) | Permisos directos por usuario, además de los de su rol | 3 | US-087 |
+| US-090 (nueva) | Restaurar sedes, puestos y divisiones anuladas | 2 | US-034 |
 
 US-086 no está en el backlog `01`: nace el 2026-11-16 de la necesidad de cambiar el texto de una cláusula sin tocar `templates.ts`. Corresponde al motor de generación documental del plan maestro (§4.8, tablas `document_templates` y `template_versions`). Su estimación es preliminar, y cada contrato generado debe guardar la versión de plantilla que usó.
 
 US-009b lleva la auditoría de lecturas de datos sensibles, que `04-us-020-maestro-empleados.md` §10 (R3) vincula a la Ley 29733. Conviene priorizarla antes de cargar datos de salud (US-055) y de derechohabientes (US-027).
 
 US-087, US-088 y US-089 tampoco están en el backlog `01`: nacen el 2026-11-30 de un pedido del dueño. Primero se registra al colaborador, luego se le crea su cuenta con un rol y al final se le asignan permisos sueltos. Juntas suman 8 puntos, un sprint completo, y van en ese orden. US-087 además desbloquea el portal (US-078 a US-081), que necesita saber qué colaborador es el usuario que inició sesión. El detalle está en §6.1.
+
+US-090 tampoco está en el backlog `01`: nace el 2026-12-08 en el plan de US-034 (D15). Hoy una anulación no se puede deshacer desde la API: el front pide confirmación antes de anular y, si fue un error, se recupera con el SQL de `docs/api/organization.md`. **Entra solo si las anulaciones por error pasan seguido o si RR. HH. la pide.** El detalle está en §6.2.
 
 ### 6.1 Cuentas de usuario y permisos directos
 
@@ -947,4 +950,30 @@ Como administrador de RR. HH., quiero dar permisos sueltos a un usuario además 
 - [ ] Tests unitarios de la unión de permisos y de las dos reglas contra la escalada.
 - [ ] e2e: un EMPLOYEE con `organizacion:leer` directo lee las sedes; al quitárselo, su token anterior responde 401; 403 al editar los propios; 403 al dar uno que no se tiene; 422 con un código inexistente; la fila de auditoría.
 - [ ] `docs/api/users.md` actualizado.
+- [ ] PR revisado y mergeado a `develop`, con `lint`, `type-check`, tests, `depcruise` y e2e en verde.
+
+### 6.2 Restaurar registros anulados
+
+#### US-090 · Restaurar sedes, puestos y divisiones anuladas
+
+| Tipo | Épica | Prioridad | Pts | Componente | Depende de |
+|---|---|---|---|---|---|
+| Historia | EP-07 | Baja | 2 | `modules/organization` | US-034 |
+
+Como administrador de RR. HH., quiero deshacer la anulación de una sede, un puesto o una división, para corregir una anulación hecha por error sin pedirle a sistemas que la arregle en la base.
+
+**Cuándo entra.** Solo si las anulaciones por error pasan seguido o si RR. HH. lo pide. Mientras tanto, el front pide confirmación antes de anular, y una anulación por error se recupera con el SQL de `docs/api/organization.md`, que también deja su fila de auditoría.
+
+- `POST /api/organization/{branches|positions|divisions}/:id/restore`, con `organizacion:anular`. Quita `deleted_at` y responde 200 con el registro.
+- Un id que no existe responde 404. Uno que no está anulado responde 409.
+- Restaurar no choca con otro registro: el código de sedes y divisiones y el nombre de los puestos siguen ocupados mientras están anulados.
+- Si la división restaurada tenía un jefe que ya no está `ACTIVO` o que fue anulado, vuelve sin jefe, y la auditoría lo registra.
+- Los listados aceptan `annulled=true` para mostrar solo las anuladas: el front las necesita para elegir cuál restaurar.
+- Cada restauración escribe su fila en `audit_logs`, con `{ "deletedAt": "<fecha>" }` → `{ "deletedAt": null }`.
+
+**Notas técnicas.** `AuditAction` solo tiene `CREATE`, `UPDATE` y `DELETE`. El SQL manual usa `UPDATE`; la historia decide si se agrega `RESTORE`.
+
+**Definición de Hecho**
+- [ ] e2e: restaurar cada tipo, el 404, el 409 de uno que no está anulado, los permisos, la fila de auditoría y la división que vuelve sin jefe.
+- [ ] `docs/api/organization.md` actualizado: la ruta reemplaza la recuperación por SQL.
 - [ ] PR revisado y mergeado a `develop`, con `lint`, `type-check`, tests, `depcruise` y e2e en verde.

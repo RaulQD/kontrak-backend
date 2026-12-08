@@ -194,7 +194,7 @@ CREATE INDEX ix_legal_parameters_code_vigencia
 ```sql
 CREATE TABLE users (
     id                     UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
-    -- employee_id UUID NULL,  -- (opción diferida, ver §7.7)
+    -- employee_id UUID NULL,  -- (agregada en TASK-09, ver §7.7)
     email                  VARCHAR(150) NOT NULL,
     password_hash          VARCHAR(255) NOT NULL,     -- argon2id (PHC string, ~96+ chars)
     is_active              BOOLEAN      NOT NULL DEFAULT true,
@@ -509,7 +509,7 @@ model LegalParameter {
 /// SQL manual (§3.5): UNIQUE parcial ux_users_email_active sobre lower(email) WHERE deleted_at IS NULL.
 model User {
   id                  String    @id @default(uuid()) @db.Uuid
-  // employeeId       String?   @map("employee_id") @db.Uuid  // (opción diferida, ver §7.7)
+  // employeeId       String?   @map("employee_id") @db.Uuid  // (agregada en TASK-09, ver §7.7)
   email               String    @db.VarChar(150)   // unicidad real por índice parcial (§3.5)
   passwordHash        String    @map("password_hash") @db.VarChar(255) // argon2id
   isActive            Boolean   @default(true) @map("is_active")
@@ -866,8 +866,18 @@ solo como red de seguridad. Trade-off: hay que ser consistente (o siempre app, o
 para no mezclar v4 y v7 sin querer; y `gen_random_uuid()` nativo de PostgreSQL genera v4, así
 que el v7 debe venir sí o sí de la app.
 
-### 7.7 Opción `employee_id` en `users` (diferida)
-Se deja **comentada** (`// employeeId String? @db.Uuid`) y se decide en fase posterior.
+### 7.7 Opción `employee_id` en `users` — ✅ resuelta en TASK-09 (2026-12-08)
+
+**Resolución.** Se agregó `users.employee_id UUID NULL` con FK a `employees` (`ON DELETE RESTRICT`), en la migración `20261207120000_vinculos_colaborador_organizacion`:
+- **Nullable:** el administrador del sistema no es colaborador.
+- **Una sola cuenta viva por colaborador:** índice parcial `ux_users_employee_id_active ON users(employee_id) WHERE deleted_at IS NULL`, la misma regla que §7.8 (anular la cuenta libera al colaborador). Como es parcial, no está en `schema.prisma`, y la relación queda 1:n en Prisma (`Employee.users`).
+- **Uso:** la cuenta del colaborador de US-087.
+
+La misma migración agregó la asignación vigente en `employees` (`division_id`, `position_id` y `branch_id`, opcionales, con FK `ON DELETE RESTRICT` e índices `ix_employees_*`) y `divisions.manager_employee_id` (opcional, para US-034). Resuelve D4 de `docs/scrum/05` §5.
+
+El análisis original queda abajo como referencia.
+
+Se dejó **comentada** (`// employeeId String? @db.Uuid`) para decidir en fase posterior.
 
 **Pros de incluirla ya (nullable):**
 - Enlaza la cuenta con su ficha de trabajador desde el inicio; consultas "usuario → empleado"
