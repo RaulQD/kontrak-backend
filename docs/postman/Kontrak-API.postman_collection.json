@@ -227,6 +227,78 @@
     {
       "key": "positionUpdatedAtA",
       "value": ""
+    },
+    {
+      "key": "asgRun",
+      "value": ""
+    },
+    {
+      "key": "asgBranchCodeA",
+      "value": ""
+    },
+    {
+      "key": "asgBranchCodeB",
+      "value": ""
+    },
+    {
+      "key": "asgBranchNameA",
+      "value": ""
+    },
+    {
+      "key": "asgBranchIdA",
+      "value": ""
+    },
+    {
+      "key": "asgBranchIdAUpper",
+      "value": ""
+    },
+    {
+      "key": "asgBranchIdB",
+      "value": ""
+    },
+    {
+      "key": "asgPositionNameA",
+      "value": ""
+    },
+    {
+      "key": "asgPositionNameB",
+      "value": ""
+    },
+    {
+      "key": "asgPositionIdA",
+      "value": ""
+    },
+    {
+      "key": "asgPositionIdB",
+      "value": ""
+    },
+    {
+      "key": "asgPositionIdBUpper",
+      "value": ""
+    },
+    {
+      "key": "asgDni",
+      "value": ""
+    },
+    {
+      "key": "asgDni2",
+      "value": ""
+    },
+    {
+      "key": "asgEmployeeId",
+      "value": ""
+    },
+    {
+      "key": "asgEmployeeId2",
+      "value": ""
+    },
+    {
+      "key": "asgUpdatedAt",
+      "value": ""
+    },
+    {
+      "key": "asgDni3",
+      "value": ""
     }
   ],
   "item": [
@@ -6726,7 +6798,7 @@
     },
     {
       "name": "10. Organización · sedes (US-033)",
-      "description": "CRUD de /api/organization/branches (US-033). Ejecuta antes la carpeta 1. Auth.\n\nCada corrida crea dos sedes con códigos nuevos (PM + marca de tiempo) y al final las anula: el código de una sede anulada no se reutiliza, así que las anuladas quedan en la base.\n\nNo se puede probar desde Postman (va en los e2e de tests/e2e/organization-branches.e2e.test.ts): el 409 al anular una sede con contratos y el contenido de las filas de audit_logs. Para ver la auditoría:\nSELECT action, entity_id, old_values, new_values, created_at FROM audit_logs WHERE entity_type = 'branches' ORDER BY created_at DESC LIMIT 10;",
+      "description": "CRUD de /api/organization/branches (US-033). Ejecuta antes la carpeta 1. Auth.\n\nCada corrida crea dos sedes con códigos nuevos (PM + marca de tiempo) y al final las anula: el código de una sede anulada no se reutiliza, así que las anuladas quedan en la base.\n\nNo se puede probar desde Postman (va en los e2e de tests/e2e/organization-branches.e2e.test.ts): el 409 al anular una sede con contratos y el contenido de las filas de audit_logs. Para ver la auditoría:\nSELECT action, entity_id, old_values, new_values, created_at FROM audit_logs WHERE entity_type = 'branches' ORDER BY created_at DESC LIMIT 10;\n\nEl 409 por una sede con colaboradores asignados está en la carpeta 13 (TASK-09).",
       "item": [
         {
           "name": "201 · HR_ADMIN crea una sede con lo mínimo",
@@ -8148,7 +8220,7 @@
     },
     {
       "name": "12. Organización · puestos (US-035)",
-      "description": "CRUD de puestos (US-035). Ejecuta antes la carpeta 1. Auth.\n\nCrea dos puestos con nombres únicos por corrida (A con lo mínimo, B completo), los consulta y edita, prueba los 403, 409 y 422, y al final los anula: se puede correr las veces que quieras.\n\nEl 409 por puesto con contratos no está aquí porque los contratos todavía no tienen API; lo cubre tests/e2e/organization-positions.e2e.test.ts.",
+      "description": "CRUD de puestos (US-035). Ejecuta antes la carpeta 1. Auth.\n\nCrea dos puestos con nombres únicos por corrida (A con lo mínimo, B completo), los consulta y edita, prueba los 403, 409 y 422, y al final los anula: se puede correr las veces que quieras.\n\nEl 409 por puesto con contratos no está aquí porque los contratos todavía no tienen API; lo cubre tests/e2e/organization-positions.e2e.test.ts.\n\nEl 409 por un puesto con colaboradores asignados está en la carpeta 13 (TASK-09).",
       "item": [
         {
           "name": "201 · HR_ADMIN crea un puesto con lo mínimo",
@@ -9188,6 +9260,1011 @@
                   "  pm.test('responde 401', () => pm.response.to.have.status(401));",
                   "  pm.test('code UNAUTHORIZED', () => pm.expect(pm.response.json().code).to.eql('UNAUTHORIZED'));",
                   "  pm.test('mensaje', () => pm.expect(pm.response.json().message).to.eql('Token de acceso requerido'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "13. Colaboradores · asignación (TASK-09)",
+      "description": "Asignación vigente del colaborador: sede, puesto y división (TASK-09). Ejecuta antes la carpeta 1. Auth.\n\nCrea dos sedes y dos puestos con nombres únicos por corrida, da de alta dos colaboradores asignados, edita la asignación, prueba los 422 y los 409 por sedes y puestos en uso, y al final lo anula todo: se puede correr las veces que quieras.\n\nNo se pueden probar desde Postman (van en tests/e2e/employees-assignment.e2e.test.ts y tests/e2e/organization-in-use-employees.e2e.test.ts): la división (no tiene API hasta US-034), una sede o un puesto inactivos (is_active no se edita hasta US-038), que un colaborador cesado también cuente como en uso (no hay API de cese hasta US-022) y la fila de audit_logs.\n\nLos colaboradores que crea esta carpeta llevan el apellido materno POSTMAN. Limpieza:\nDELETE FROM employees WHERE last_name_mother = 'POSTMAN';",
+      "item": [
+        {
+          "name": "Preparación · crea la sede A",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/branches",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{asgBranchCodeA}}\",\n  \"name\": \"{{asgBranchNameA}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  // Valores únicos por corrida: la carpeta se puede ejecutar muchas veces.",
+                  "  // Sin '9905': la carpeta 2 busca ese texto y espera un solo resultado.",
+                  "  const rnd = (min, max) => {",
+                  "    let value;",
+                  "    do value = String(Math.floor(min + Math.random() * (max - min)));",
+                  "    while (value.includes('9905'));",
+                  "    return value;",
+                  "  };",
+                  "  const run = Date.now().toString(36).toUpperCase();",
+                  "  pm.collectionVariables.set('asgRun', run);",
+                  "  pm.collectionVariables.set('asgBranchCodeA', 'ASG-' + run + '-A');",
+                  "  pm.collectionVariables.set('asgBranchCodeB', 'ASG-' + run + '-B');",
+                  "  pm.collectionVariables.set('asgBranchNameA', 'SEDE ASIGNACION ' + run + ' A');",
+                  "  pm.collectionVariables.set('asgPositionNameA', 'ASG ' + run + ' PUESTO A');",
+                  "  pm.collectionVariables.set('asgPositionNameB', 'ASG ' + run + ' PUESTO B');",
+                  "  pm.collectionVariables.set('asgDni', rnd(10000000, 89999999));",
+                  "  pm.collectionVariables.set('asgDni2', rnd(10000000, 89999999));",
+                  "  pm.collectionVariables.set('asgDni3', rnd(10000000, 89999999)); // el del 422: nunca se crea",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 201', () => pm.response.to.have.status(201));",
+                  "  if (pm.response.code === 201) pm.collectionVariables.set('asgBranchIdA', pm.response.json().data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Preparación · crea la sede B",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/branches",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{asgBranchCodeB}}\",\n  \"name\": \"SEDE ASIGNACION {{asgRun}} B\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 201', () => pm.response.to.have.status(201));",
+                  "  if (pm.response.code === 201) pm.collectionVariables.set('asgBranchIdB', pm.response.json().data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Preparación · crea el puesto A",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/positions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{asgPositionNameA}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 201', () => pm.response.to.have.status(201));",
+                  "  if (pm.response.code === 201) pm.collectionVariables.set('asgPositionIdA', pm.response.json().data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Preparación · crea el puesto B",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/positions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{asgPositionNameB}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 201', () => pm.response.to.have.status(201));",
+                  "  if (pm.response.code === 201) pm.collectionVariables.set('asgPositionIdB', pm.response.json().data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "201 · alta con sede y puesto: los devuelve con id y nombre",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/employees",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"documentType\": \"DNI\",\n  \"documentNumber\": \"{{asgDni}}\",\n  \"firstNames\": \"ANA LUCIA\",\n  \"lastNameFather\": \"ASIGNACION\",\n  \"lastNameMother\": \"POSTMAN\",\n  \"hireDate\": \"2026-08-17\",\n  \"corporateEmail\": \"asg.{{asgDni}}@postman.test\",\n  \"branchId\": \"{{asgBranchIdA}}\",\n  \"positionId\": \"{{asgPositionIdA}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "La entrada lleva los ids (branchId, positionId, divisionId); la salida, objetos { id, name } (D5). La división se omite: no tiene API hasta US-034."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 201', () => pm.response.to.have.status(201));",
+                  "  const data = pm.response.json().data;",
+                  "  pm.test('branch y position con id y nombre; division en null', () => {",
+                  "    pm.expect(data.branch).to.eql({ id: pm.collectionVariables.get('asgBranchIdA'), name: pm.collectionVariables.get('asgBranchNameA') });",
+                  "    pm.expect(data.position).to.eql({ id: pm.collectionVariables.get('asgPositionIdA'), name: pm.collectionVariables.get('asgPositionNameA') });",
+                  "    pm.expect(data.division).to.be.null;",
+                  "  });",
+                  "  pm.test('la salida no repite branchId, positionId ni divisionId', () => {",
+                  "    pm.expect(data).to.not.have.any.keys('branchId', 'positionId', 'divisionId');",
+                  "  });",
+                  "  if (pm.response.code === 201) pm.collectionVariables.set('asgEmployeeId', data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · el detalle devuelve la misma asignación",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/employees/{{asgEmployeeId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "  const data = pm.response.json().data;",
+                  "  pm.test('misma sede y mismo puesto que el alta', () => {",
+                  "    pm.expect(data.branch).to.eql({ id: pm.collectionVariables.get('asgBranchIdA'), name: pm.collectionVariables.get('asgBranchNameA') });",
+                  "    pm.expect(data.position).to.eql({ id: pm.collectionVariables.get('asgPositionIdA'), name: pm.collectionVariables.get('asgPositionNameA') });",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · el listado también trae la asignación",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/employees?search={{asgDni}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "  const items = pm.response.json().data;",
+                  "  pm.test('un solo colaborador, con su sede', () => {",
+                  "    pm.expect(items).to.have.lengthOf(1);",
+                  "    pm.expect(items[0].branch).to.eql({ id: pm.collectionVariables.get('asgBranchIdA'), name: pm.collectionVariables.get('asgBranchNameA') });",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "201 · un id en mayúsculas se guarda en minúsculas",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/employees",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"documentType\": \"DNI\",\n  \"documentNumber\": \"{{asgDni2}}\",\n  \"firstNames\": \"ANA LUCIA\",\n  \"lastNameFather\": \"ASIGNACION\",\n  \"lastNameMother\": \"POSTMAN\",\n  \"hireDate\": \"2026-08-17\",\n  \"corporateEmail\": \"asg.{{asgDni2}}@postman.test\",\n  \"branchId\": \"{{asgBranchIdAUpper}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.collectionVariables.set('asgBranchIdAUpper', pm.collectionVariables.get('asgBranchIdA').toUpperCase());",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 201', () => pm.response.to.have.status(201));",
+                  "  const data = pm.response.json().data;",
+                  "  pm.test('branch.id en minúsculas', () => pm.expect(data.branch.id).to.eql(pm.collectionVariables.get('asgBranchIdA')));",
+                  "  if (pm.response.code === 201) pm.collectionVariables.set('asgEmployeeId2', data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "422 · una sede que no existe",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/employees",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"documentType\": \"DNI\",\n  \"documentNumber\": \"{{asgDni3}}\",\n  \"firstNames\": \"ANA LUCIA\",\n  \"lastNameFather\": \"ASIGNACION\",\n  \"lastNameMother\": \"POSTMAN\",\n  \"hireDate\": \"2026-08-17\",\n  \"corporateEmail\": \"asg.{{asgDni3}}@postman.test\",\n  \"branchId\": \"00000000-0000-4000-8000-000000000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 422', () => pm.response.to.have.status(422));",
+                  "  pm.test('mensaje y code', () => {",
+                  "    pm.expect(pm.response.json()).to.include({",
+                  "      message: 'La sede 00000000-0000-4000-8000-000000000000 no existe',",
+                  "      code: 'VALIDATION_ERROR',",
+                  "    });",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "422 · un id que no es UUID lo rechaza el schema",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/employees/{{asgEmployeeId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"branchId\": \"abc\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 422', () => pm.response.to.have.status(422));",
+                  "  pm.test('error en el campo branchId', () => {",
+                  "    pm.expect(pm.response.json().errors).to.deep.include({ field: 'branchId', message: 'Debe ser un UUID' });",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · PATCH cambia el puesto",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/employees/{{asgEmployeeId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"positionId\": \"{{asgPositionIdB}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "La fila de audit_logs (UPDATE con el positionId anterior y el nuevo) la verifica tests/e2e/employees-assignment.e2e.test.ts."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "  const data = pm.response.json().data;",
+                  "  pm.test('el puesto nuevo, con su nombre', () => pm.expect(data.position).to.eql({ id: pm.collectionVariables.get('asgPositionIdB'), name: pm.collectionVariables.get('asgPositionNameB') }));",
+                  "  pm.test('la sede no cambia', () => pm.expect(data.branch.id).to.eql(pm.collectionVariables.get('asgBranchIdA')));",
+                  "  if (pm.response.code === 200) pm.collectionVariables.set('asgUpdatedAt', data.updatedAt);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · el mismo puesto en mayúsculas no cambia nada",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/employees/{{asgEmployeeId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"positionId\": \"{{asgPositionIdBUpper}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.collectionVariables.set('asgPositionIdBUpper', pm.collectionVariables.get('asgPositionIdB').toUpperCase());",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "  pm.test('no escribe: updatedAt igual', () => pm.expect(pm.response.json().data.updatedAt).to.eql(pm.collectionVariables.get('asgUpdatedAt')));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · PATCH con null quita la sede",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/employees/{{asgEmployeeId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"branchId\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "  const data = pm.response.json().data;",
+                  "  pm.test('branch en null; el puesto sigue', () => {",
+                  "    pm.expect(data.branch).to.be.null;",
+                  "    pm.expect(data.position.id).to.eql(pm.collectionVariables.get('asgPositionIdB'));",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · PATCH vuelve a asignar la sede A",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/employees/{{asgEmployeeId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"branchId\": \"{{asgBranchIdA}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "  pm.test('sede A', () => pm.expect(pm.response.json().data.branch.id).to.eql(pm.collectionVariables.get('asgBranchIdA')));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · la sede B no tiene colaboradores: se anula",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/organization/branches/{{asgBranchIdB}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "422 · una sede anulada no se puede asignar",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/employees/{{asgEmployeeId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"branchId\": \"{{asgBranchIdB}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Anulada se trata como inexistente (D2). La sede inactiva (is_active = false) no se puede preparar desde la API hasta US-038: la cubre el e2e."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 422', () => pm.response.to.have.status(422));",
+                  "  pm.test('mensaje: no existe', () => pm.expect(pm.response.json().message).to.eql('La sede ' + pm.collectionVariables.get('asgBranchIdB') + ' no existe'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "409 · la sede A tiene colaboradores: no se anula",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/organization/branches/{{asgBranchIdA}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 409', () => pm.response.to.have.status(409));",
+                  "  pm.test('mensaje', () => pm.expect(pm.response.json().message).to.eql('La sede tiene contratos o colaboradores asociados: no se puede anular'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "409 · el puesto B tiene colaboradores: no se anula",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/organization/positions/{{asgPositionIdB}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 409', () => pm.response.to.have.status(409));",
+                  "  pm.test('mensaje', () => pm.expect(pm.response.json().message).to.eql('El puesto tiene contratos o colaboradores asociados: no se puede anular'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · anula el colaborador 1 (limpieza)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/employees/{{asgEmployeeId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · anula el colaborador 2 (limpieza)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/employees/{{asgEmployeeId2}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · con sus colaboradores anulados, la sede A ya se anula",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/organization/branches/{{asgBranchIdA}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Los colaboradores anulados no cuentan (D9). Que un cesado sí cuente lo cubre el e2e: no hay API de cese hasta US-022."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · y el puesto B también",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/organization/positions/{{asgPositionIdB}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · anula el puesto A (limpieza)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/organization/positions/{{asgPositionIdA}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
                   "}"
                 ]
               }
