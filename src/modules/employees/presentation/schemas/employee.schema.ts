@@ -111,6 +111,9 @@ export const createEmployeeSchema = z.object({
       hasChildrenUnder18: z.boolean().optional(),
       essaludLifeInsurance: z.boolean().optional(),
       photoUrl: optionalText(500),
+      branchId: z.uuid('Debe ser un UUID').optional(),
+      positionId: z.uuid('Debe ser un UUID').optional(),
+      divisionId: z.uuid('Debe ser un UUID').optional(),
     })
     .superRefine((body, ctx) => {
       if (!DOCUMENT_PATTERNS[body.documentType].test(body.documentNumber)) {
@@ -176,6 +179,9 @@ export const updateEmployeeSchema = z.object({
         .nullable()
         .optional(),
       photoUrl: nullableText(500),
+      branchId: z.uuid('Debe ser un UUID').nullable().optional(),
+      positionId: z.uuid('Debe ser un UUID').nullable().optional(),
+      divisionId: z.uuid('Debe ser un UUID').nullable().optional(),
       // D5: se aceptan aquí para que el caso de uso responda 403 y no 422.
       status: z.unknown().optional(),
       terminationDate: z.unknown().optional(),

@@ -1,10 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
+import {
+  ACTIVE_UNITS,
+  ORG,
+  makeOrganizationReader,
+  unit,
+} from '../../../../../tests/helpers/organization-reader-fake';
 import type {
   AuditContext,
   AuditEntry,
 } from '../../../../shared/audit/audit-entry';
 import { Employee } from '../../domain/entities/employee.entity';
 import {
+  AssignmentInactiveError,
+  AssignmentNotFoundError,
   DuplicateDocumentError,
   DuplicateEmailError,
   DuplicateEmployeeCodeError,
@@ -76,9 +84,14 @@ const makeRepository = (
   return repository;
 };
 
-const makeUseCase = (repository = makeRepository(), ubigeoExists = true) =>
+const makeUseCase = (
+  repository = makeRepository(),
+  ubigeoExists = true,
+  organization = makeOrganizationReader().reader,
+) =>
   new CreateEmployeeUseCase(
     { exists: vi.fn().mockResolvedValue(ubigeoExists) },
+    organization,
     repository,
     () => CONTEXT,
     () => ID,
@@ -216,6 +229,97 @@ describe('CreateEmployeeUseCase', () => {
       ),
     ).rejects.toBeInstanceOf(UbigeoNotFoundError);
     expect(repository.create).not.toHaveBeenCalled();
+  });
+
+  describe('asignación vigente (TASK-09)', () => {
+    const ASIGNADO: CreateEmployeeInput = {
+      ...INPUT,
+      branchId: ORG.branch,
+      positionId: ORG.position,
+      divisionId: ORG.division,
+    };
+
+    it('crea con la asignación y la devuelve con id y nombre', async () => {
+      const repository = makeRepository();
+
+      const output = await makeUseCase(repository).execute(ASIGNADO, ADMIN);
+
+      expect(repository.create.mock.calls[0]?.[0]).toMatchObject({
+        branchId: ORG.branch,
+        positionId: ORG.position,
+        divisionId: ORG.division,
+      });
+      expect(output).toMatchObject({
+        branch: { id: ORG.branch, name: 'PLAYA LARCOMAR' },
+        position: { id: ORG.position, name: 'CAJERO' },
+        division: { id: ORG.division, name: 'ESTACIONAMIENTOS' },
+      });
+    });
+
+    it('la auditoría del alta registra los tres ids', async () => {
+      const repository = makeRepository();
+
+      await makeUseCase(repository).execute(ASIGNADO, ADMIN);
+
+      expect(repository.create.mock.calls[0]?.[1].newValues).toMatchObject({
+        branchId: ORG.branch,
+        positionId: ORG.position,
+        divisionId: ORG.division,
+      });
+    });
+
+    it('sin asignación no consulta organization y devuelve null', async () => {
+      const { reader, findUnits } = makeOrganizationReader();
+
+      const output = await makeUseCase(makeRepository(), true, reader).execute(
+        INPUT,
+        ADMIN,
+      );
+
+      expect(findUnits).not.toHaveBeenCalled();
+      expect(output).toMatchObject({
+        branch: null,
+        position: null,
+        division: null,
+      });
+    });
+
+    it('una sede inexistente: 422 y no escribe', async () => {
+      const repository = makeRepository();
+      const { reader } = makeOrganizationReader({});
+
+      await expect(
+        makeUseCase(repository, true, reader).execute(
+          { ...INPUT, branchId: ORG.branch },
+          ADMIN,
+        ),
+      ).rejects.toBeInstanceOf(AssignmentNotFoundError);
+      expect(repository.create).not.toHaveBeenCalled();
+    });
+
+    it('un puesto inactivo: 422 y no escribe', async () => {
+      const repository = makeRepository();
+      const { reader } = makeOrganizationReader({
+        ...ACTIVE_UNITS,
+        position: [unit(ORG.position, 'CAJERO', { isActive: false })],
+      });
+
+      await expect(
+        makeUseCase(repository, true, reader).execute(ASIGNADO, ADMIN),
+      ).rejects.toBeInstanceOf(AssignmentInactiveError);
+      expect(repository.create).not.toHaveBeenCalled();
+    });
+
+    it('valida la asignación antes de buscar duplicados', async () => {
+      const repository = makeRepository();
+      const { reader } = makeOrganizationReader({});
+
+      await makeUseCase(repository, true, reader)
+        .execute({ ...INPUT, divisionId: ORG.division }, ADMIN)
+        .catch(() => undefined);
+
+      expect(repository.findByDocument).not.toHaveBeenCalled();
+    });
   });
 });
 

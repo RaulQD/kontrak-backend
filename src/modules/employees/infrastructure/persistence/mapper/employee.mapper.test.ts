@@ -207,3 +207,44 @@ describe('EmployeeMapper.toUpdateData', () => {
     });
   });
 });
+
+describe('EmployeeMapper: asignación vigente (TASK-09)', () => {
+  // Con letras: así se nota si algún paso cambia mayúsculas o minúsculas.
+  const BRANCH = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
+  const POSITION = 'b1c2d3e4-f5a6-4b7c-9d8e-1f2a3b4c5d6e';
+  const DIVISION = 'c1d2e3f4-a5b6-4c7d-ae9f-2a3b4c5d6e7f';
+  const ASIGNACION = {
+    branchId: BRANCH,
+    positionId: POSITION,
+    divisionId: DIVISION,
+  };
+  const fullRow = (): EmployeeFullRow => ({
+    ...makeRow(ASIGNACION),
+    hasChildrenUnder18: false,
+    essaludLifeInsurance: false,
+  });
+
+  it('toView copia los tres ids de la fila', () => {
+    expect(EmployeeMapper.toView(makeRow(ASIGNACION))).toMatchObject(
+      ASIGNACION,
+    );
+  });
+
+  it('toEntity los lleva a la entidad', () => {
+    expect(EmployeeMapper.toEntity(fullRow())).toMatchObject(ASIGNACION);
+  });
+
+  it('toPersistence los escribe', () => {
+    const data = EmployeeMapper.toPersistence(
+      EmployeeMapper.toEntity(fullRow()),
+    );
+
+    expect(data).toMatchObject(ASIGNACION);
+  });
+
+  it('toUpdateData pasa los ids y el null que quita la asignación', () => {
+    expect(
+      EmployeeMapper.toUpdateData({ branchId: null, positionId: POSITION }),
+    ).toEqual({ branchId: null, positionId: POSITION });
+  });
+});

@@ -1,4 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
+import {
+  ORG,
+  makeOrganizationReader,
+} from '../../../../../tests/helpers/organization-reader-fake';
 import { EmployeeNotFoundError } from '../../domain/errors/employee.error';
 import type { ActorContext } from '../../domain/types';
 import type {
@@ -61,10 +65,10 @@ describe('GetEmployeeUseCase', () => {
   it('sin colaborador:leer_sensible pide la vista sin los campos sensibles', async () => {
     const { repository, findViewById } = makeRepository(makeView());
 
-    const output = await new GetEmployeeUseCase(repository).execute(
-      ID,
-      ANALYST,
-    );
+    const output = await new GetEmployeeUseCase(
+      repository,
+      makeOrganizationReader().reader,
+    ).execute(ID, ANALYST);
 
     expect(findViewById).toHaveBeenCalledWith(ID, { includeSensitive: false });
     expect(output).not.toHaveProperty('hasChildrenUnder18');
@@ -76,7 +80,10 @@ describe('GetEmployeeUseCase', () => {
       makeView({ hasChildrenUnder18: true, essaludLifeInsurance: true }),
     );
 
-    const output = await new GetEmployeeUseCase(repository).execute(ID, ADMIN);
+    const output = await new GetEmployeeUseCase(
+      repository,
+      makeOrganizationReader().reader,
+    ).execute(ID, ADMIN);
 
     expect(findViewById).toHaveBeenCalledWith(ID, { includeSensitive: true });
     expect(output).toMatchObject({
@@ -85,11 +92,33 @@ describe('GetEmployeeUseCase', () => {
     });
   });
 
+  it('devuelve la asignación con el nombre que da organization (TASK-09)', async () => {
+    const { repository } = makeRepository(
+      makeView({ branchId: ORG.branch, positionId: ORG.position }),
+    );
+    const { reader, findUnits } = makeOrganizationReader();
+
+    const output = await new GetEmployeeUseCase(repository, reader).execute(
+      ID,
+      ANALYST,
+    );
+
+    expect(output).toMatchObject({
+      branch: { id: ORG.branch, name: 'PLAYA LARCOMAR' },
+      position: { id: ORG.position, name: 'CAJERO' },
+      division: null,
+    });
+    expect(findUnits).toHaveBeenCalledTimes(2); // la división no se consulta
+  });
+
   it('lanza EmployeeNotFoundError si no existe o está anulado', async () => {
     const { repository } = makeRepository(null);
 
     await expect(
-      new GetEmployeeUseCase(repository).execute(ID, ANALYST),
+      new GetEmployeeUseCase(
+        repository,
+        makeOrganizationReader().reader,
+      ).execute(ID, ANALYST),
     ).rejects.toBeInstanceOf(EmployeeNotFoundError);
   });
 });

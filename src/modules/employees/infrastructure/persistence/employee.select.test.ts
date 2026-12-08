@@ -25,6 +25,14 @@ describe('employee.select', () => {
     expect(FULL_SELECT).toEqual({ ...PUBLIC_SELECT, ...SENSITIVE_SELECT });
   });
 
+  it('PUBLIC_SELECT lee la asignación vigente: sede, puesto y división (TASK-09)', () => {
+    expect(PUBLIC_SELECT).toMatchObject({
+      branchId: true,
+      positionId: true,
+      divisionId: true,
+    });
+  });
+
   it('no lee la columna full_name: el nombre se calcula en el dominio', () => {
     expect(FULL_SELECT).not.toHaveProperty('fullName');
   });

@@ -1,4 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
+import {
+  ORG,
+  makeOrganizationReader,
+} from '../../../../../tests/helpers/organization-reader-fake';
 import type { ActorContext, EmployeeFilters, Page } from '../../domain/types';
 import type {
   EmployeeView,
@@ -68,10 +72,10 @@ describe('ListEmployeesUseCase', () => {
       limit: 20,
     });
 
-    const result = await new ListEmployeesUseCase(repository).execute(
-      FILTERS,
-      MANAGER,
-    );
+    const result = await new ListEmployeesUseCase(
+      repository,
+      makeOrganizationReader().reader,
+    ).execute(FILTERS, MANAGER);
 
     expect(list).toHaveBeenCalledWith(FILTERS, { includeSensitive: false });
     expect(result).toMatchObject({ total: 30, page: 2, limit: 20 });
@@ -91,13 +95,46 @@ describe('ListEmployeesUseCase', () => {
       limit: 20,
     });
 
-    const result = await new ListEmployeesUseCase(repository).execute(
-      FILTERS,
-      ADMIN,
-    );
+    const result = await new ListEmployeesUseCase(
+      repository,
+      makeOrganizationReader().reader,
+    ).execute(FILTERS, ADMIN);
 
     expect(list).toHaveBeenCalledWith(FILTERS, { includeSensitive: true });
     expect(result.items[0]).toMatchObject(sensitive);
+  });
+
+  it('lee los nombres de toda la página con una consulta por tipo (TASK-09)', async () => {
+    const { repository } = makeRepository({
+      items: [
+        makeView('a', { branchId: ORG.branch }),
+        makeView('b', { branchId: ORG.branch, positionId: ORG.position }),
+        makeView('c'),
+      ],
+      total: 3,
+      page: 1,
+      limit: 20,
+    });
+    const { reader, findUnits } = makeOrganizationReader();
+
+    const result = await new ListEmployeesUseCase(repository, reader).execute(
+      FILTERS,
+      MANAGER,
+    );
+
+    expect(findUnits.mock.calls).toEqual([
+      ['branch', [ORG.branch]],
+      ['position', [ORG.position]],
+    ]);
+    expect(result.items.map((item) => item.branch?.name ?? null)).toEqual([
+      'PLAYA LARCOMAR',
+      'PLAYA LARCOMAR',
+      null,
+    ]);
+    expect(result.items[1]?.position).toEqual({
+      id: ORG.position,
+      name: 'CAJERO',
+    });
   });
 
   it('una página vacía sigue siendo una página, no un error', async () => {
@@ -108,10 +145,10 @@ describe('ListEmployeesUseCase', () => {
       limit: 20,
     });
 
-    const result = await new ListEmployeesUseCase(repository).execute(
-      { page: 1, limit: 20, search: 'zzz' },
-      MANAGER,
-    );
+    const result = await new ListEmployeesUseCase(
+      repository,
+      makeOrganizationReader().reader,
+    ).execute({ page: 1, limit: 20, search: 'zzz' }, MANAGER);
 
     expect(result).toEqual({ items: [], total: 0, page: 1, limit: 20 });
   });

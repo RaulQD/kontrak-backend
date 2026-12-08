@@ -32,3 +32,6 @@ export interface IBranchRepository {
 export interface IUbigeoReader {
   exists(id: string): Promise<boolean>;
 }
+export interface IBranchEmployeesReader {
+  hasEmployeesInBranch(branchId: string): Promise<boolean>;
+}

@@ -1,29 +1,36 @@
 import { currentAuditContext } from '../../platform/audit/audit-context';
 import { prisma } from '../../platform/database/prisma';
+import { organizationUnits, ubigeoExists } from '../organization';
+import type { IOrganizationReader } from './application/port/organization-reader.port';
+import type { IUbigeoReader } from './application/port/employee.repository.port';
 import { CreateEmployeeUseCase } from './application/use-case/create-employee.use-case';
 import { DeleteEmployeeUseCase } from './application/use-case/delete-employee.use-case';
 import { GetEmployeeUseCase } from './application/use-case/get-employee.use-case';
 import { ListEmployeesUseCase } from './application/use-case/list-employee.use-case';
 import { UpdateEmployeeUseCase } from './application/use-case/update-employee.use-case';
 import { PrismaEmployeeRepository } from './infrastructure/persistence/repository/employee.repository';
-import { PrismaUbigeoReader } from './infrastructure/persistence/repository/prisma-ubigeo.reader';
 import { EmployeeController } from './presentation/controllers/employee.controller';
 import { EmployeeRouter } from './presentation/routes/employee.routes';
 
 const employeeRepository = new PrismaEmployeeRepository(prisma);
-const ubigeoReader = new PrismaUbigeoReader(prisma);
+// Lectura de organization (D6). La anotación es el contrato: si organization
+// La anotación de tipo es el contrato: si organization cambia la forma, tsc falla aquí.
+const organizationReader: IOrganizationReader = organizationUnits;
+const ubigeoReader: IUbigeoReader = { exists: ubigeoExists };
 
 const employeeController = new EmployeeController(
-  new GetEmployeeUseCase(employeeRepository),
-  new ListEmployeesUseCase(employeeRepository),
+  new GetEmployeeUseCase(employeeRepository, organizationReader),
+  new ListEmployeesUseCase(employeeRepository, organizationReader),
   new CreateEmployeeUseCase(
     ubigeoReader,
+    organizationReader,
     employeeRepository,
     currentAuditContext,
   ),
   new UpdateEmployeeUseCase(
     employeeRepository,
     ubigeoReader,
+    organizationReader,
     currentAuditContext,
   ),
   new DeleteEmployeeUseCase(employeeRepository, currentAuditContext),
