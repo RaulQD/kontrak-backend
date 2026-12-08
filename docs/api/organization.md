@@ -155,7 +155,7 @@ Cada `PUT` que cambia algo escribe una fila en `audit_logs` con `action = UPDATE
 
 - **El código es único en toda la tabla**, también contra las sedes anuladas: el código de una sede anulada no se vuelve a usar. Se guarda sin espacios a los lados y en mayúsculas, así que `lima-01` y `LIMA-01` son el mismo código.
 - **Anular es un soft delete**: la fila queda (con `deleted_at`) para los contratos y reportes que la usan. Una sede anulada no aparece en el listado y su detalle responde 404.
-- **No se puede anular una sede que usa algún contrato**, en cualquier estado: responde 409. Cuando exista `employees.branch_id` (TASK-09), también contarán los colaboradores.
+- **No se puede anular una sede en uso**: responde 409 si la usa algún contrato, en cualquier estado, o si está asignada a algún colaborador vigente o cesado (TASK-09). Los colaboradores anulados no cuentan.
 - **`isActive` no se expone todavía**: activar y desactivar sedes es US-038. Enviarlo en el cuerpo responde 422.
 
 ### Campos de la sede
@@ -329,10 +329,10 @@ Content-Type: application/json
 { "success": true, "message": "Sede anulada" }
 ```
 
-**409**: algún contrato usa la sede.
+**409**: algún contrato usa la sede, o está asignada a un colaborador vigente o cesado. Los colaboradores anulados no cuentan.
 
 ```json
-{ "success": false, "message": "La sede tiene contratos asociados: no se puede anular", "code": "CONFLICT" }
+{ "success": false, "message": "La sede tiene contratos o colaboradores asociados: no se puede anular", "code": "CONFLICT" }
 ```
 
 **404**: no existe o ya estaba anulada. **422**: el id no es un UUID.
@@ -495,7 +495,7 @@ Catálogo de cargos (`CAJERO`, `ANFITRION(A)`, `SUPERVISOR DE PLAYA`…): una fi
 - **El código lo genera el servidor** a partir del nombre: hasta 15 caracteres del nombre y 4 de un hash (`SUPERVISOR_DE_P_36f4`). Es la misma regla con que el seed creó los 95 puestos. No se envía en el cuerpo y no cambia si se renombra el puesto.
 - **Los sueldos viajan como texto con 2 decimales** (`"1500.00"`) para no perder precisión. Se pueden enviar como número (`1500.5`) o como texto (`"1500.50"`). El mínimo no puede superar al máximo; en un `PATCH` con un solo monto, se compara contra el que ya estaba guardado.
 - **`sctrRiskLevel` y `requiresSctr` son independientes.** Si `requiresSctr` es `false`, los reportes ignoran el nivel de riesgo.
-- **Anular es un soft delete**, y responde 409 si algún contrato usa el puesto, en cualquier estado. Cuando exista `employees.position_id` (TASK-09), también contarán los colaboradores.
+- **Anular es un soft delete**, y responde 409 si el puesto está en uso: algún contrato lo usa, en cualquier estado, o está asignado a algún colaborador vigente o cesado (TASK-09). Los colaboradores anulados no cuentan.
 - **No se aceptan** `code` (lo genera el servidor), `divisionId` (llega con US-034) ni `isActive` (activar y desactivar es US-038): enviarlos responde 422.
 - **El seed solo crea**: volver a correrlo no pisa lo que se editó por la API.
 
@@ -690,10 +690,10 @@ Un cuerpo vacío responde `{ "field": "body", "message": "Debe enviar al menos u
 { "success": true, "message": "Puesto anulado" }
 ```
 
-**409**: algún contrato usa el puesto.
+**409**: algún contrato usa el puesto, o está asignado a un colaborador vigente o cesado. Los colaboradores anulados no cuentan.
 
 ```json
-{ "success": false, "message": "El puesto tiene contratos asociados: no se puede anular", "code": "CONFLICT" }
+{ "success": false, "message": "El puesto tiene contratos o colaboradores asociados: no se puede anular", "code": "CONFLICT" }
 ```
 
 **404**: no existe o ya estaba anulado. **422**: el id no es un UUID.
@@ -734,15 +734,25 @@ const employer = await readEmployer(); // EmployerOutput; lanza 404 si falta la 
 
 Las plantillas de contrato siguen con sus datos embebidos hasta US-012.
 
-Las sedes validan `ubigeoId` con el mismo repositorio de ubigeo que arma `index.ts`, no con una consulta propia. Colaboradores todavía tiene su propio lector de ubigeo; en TASK-09 pasará a usar el de `organization`.
+Las sedes validan `ubigeoId` con el mismo repositorio de ubigeo que arma `index.ts`, no con una consulta propia.
+
+Desde TASK-09, `index.ts` exporta además:
+
+| Export | Para qué | Quién lo usa |
+| --- | --- | --- |
+| `organizationUnits.findUnits(kind, ids)` | Sedes, puestos o divisiones por id (`kind`: `branch`, `position` o `division`), con `name`, `isActive` y `annulled`. Devuelve también las inactivas y las anuladas: el consumidor decide qué acepta | `employees`, para validar la asignación y mostrar los nombres |
+| `ubigeoExists(id)` | Si un código de distrito existe en el catálogo | `employees`, para validar `ubigeoId` |
+| `buildOrganizationRouter({ employeeUsage })` | Arma el router de `/api/organization` | `src/app.ts` |
+
+**Sedes y puestos en uso.** Para saber si un colaborador usa una sede o un puesto, `organization` no lee la tabla `employees`, que es de otro módulo: declara sus puertos `IBranchEmployeesReader` e `IPositionEmployeesReader`, y `src/app.ts` le inyecta `employeeAssignments`, que exporta `employees`. Por eso el router es una fábrica y no una constante. `organization` nunca importa `employees`; la dependencia va solo de `employees` a `organization`, sin ciclo.
 
 ## Pruebas
 
 - **Unitarias**:
   - `src/modules/organization/employer/**/*.test.ts`: el dígito verificador del RUC, la entidad y los dos casos de uso.
-  - `src/modules/organization/branches/**/*.test.ts`: la entidad y los cinco casos de uso, con los fakes de `tests/helpers/branch-fakes.ts`.
+  - `src/modules/organization/branches/**/*.test.ts`: la entidad y los cinco casos de uso, con los fakes de `tests/helpers/branch-fakes.ts`. La anulación prueba los contratos, los colaboradores (TASK-09) y que con contratos ya no consulta los colaboradores.
   - `src/modules/organization/ubigeo/**/*.test.ts`: el orden en español y los tres casos de uso, incluidos los dos 404.
-  - `src/modules/organization/positions/**/*.test.ts`: la entidad (normalización del nombre, código igual al del seed, sueldos y rango en un `PATCH` parcial) y los cinco casos de uso, con los fakes de `tests/helpers/position-fakes.ts`.
+  - `src/modules/organization/positions/**/*.test.ts`: la entidad (normalización del nombre, código igual al del seed, sueldos y rango en un `PATCH` parcial) y los cinco casos de uso, con los fakes de `tests/helpers/position-fakes.ts`. La anulación prueba los contratos, los colaboradores (TASK-09) y que con contratos ya no consulta los colaboradores.
 - **e2e**:
   - `tests/e2e/employer-table.e2e.test.ts`: la base rechaza una segunda fila de empleador.
   - `tests/e2e/organization.e2e.test.ts`: permisos, 422, auditoría y `PUT` sin cambios del empleador.
@@ -751,8 +761,10 @@ Las sedes validan `ubigeoId` con el mismo repositorio de ubigeo que arma `index.
   - `tests/e2e/organization-ubigeo.e2e.test.ts`: las tres listas con un usuario EMPLOYEE (conteos y orden), los 404, los 422, el 401 y la cabecera `Cache-Control`.
   - `tests/e2e/positions-table.e2e.test.ts`: la base rechaza un código SUNAT inválido, un sueldo negativo y un mínimo mayor que el máximo.
   - `tests/e2e/organization-positions.e2e.test.ts`: la matriz de permisos, alta (sueldos como número o texto), los 409 por nombre vigente o anulado, los 422, filtros y paginación, `PATCH` parcial con el rango de sueldos, y la anulación con contrato, todo con su fila de auditoría.
+  - `tests/e2e/organization-in-use-employees.e2e.test.ts` (TASK-09): una sede o un puesto con un colaborador vigente o cesado responde 409, y con uno anulado se anula.
 - **Postman** (`docs/postman/Kontrak-API.postman_collection.json`): ejecuta antes la carpeta `1. Auth`.
   - `9. Organización · empleador (US-031)`: el primer request guarda los datos y el último los restaura.
   - `10. Organización · sedes (US-033)`: crea sedes con códigos únicos por corrida y al final las anula.
   - `11. Organización · ubigeo (US-029)`: solo lectura; recorre la cascada Lima → Lima → distritos con el usuario EMPLOYEE.
   - `12. Organización · puestos (US-035)`: crea puestos con nombres únicos por corrida y al final los anula.
+  - `13. Colaboradores · asignación (TASK-09)`: crea sedes, puestos y colaboradores asignados, prueba los 409 por sedes y puestos en uso, y al final lo anula todo.
