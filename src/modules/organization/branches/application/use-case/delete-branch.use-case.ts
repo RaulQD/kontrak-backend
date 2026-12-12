@@ -7,10 +7,7 @@ import {
   BranchInUseError,
   BranchNotFoundError,
 } from '../../domain/errors/branch.error';
-import {
-  IBranchEmployeesReader,
-  IBranchRepository,
-} from '../port/branch.repository.port';
+import { IBranchEmployeesReader, IBranchRepository } from '../port/branch.port';
 
 export class DeleteBranchUseCase {
   constructor(

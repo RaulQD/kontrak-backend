@@ -9,7 +9,7 @@ import {
   ListBranchesQuery,
   UpdateBranchBody,
 } from '../schema/branch.schema';
-import { BranchFilters } from '../../application/port/branch.repository.port';
+import { BranchFilters } from '../../application/port/branch.port';
 import { ListBranchesUseCase } from '../../application/use-case/list-branch.use-case';
 import { ApiResponse } from '../../../../../shared/utils/api-response';
 

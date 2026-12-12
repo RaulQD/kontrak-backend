@@ -1,0 +1,40 @@
+import { AuditEntry } from '../../../../../shared/audit/audit-entry';
+import { Division } from '../../domain/entities/division.entity';
+
+export type DivisionFilters = { page: number; limit: number; search?: string };
+
+export interface Page<T> {
+  items: T[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export type DivisionCodeOwner = { id: string; annulled: boolean };
+
+export interface IDivisionRepository {
+  list(filters: DivisionFilters): Promise<Page<Division>>;
+  findById(id: string): Promise<Division | null>;
+  findCodeOwner(code: string): Promise<DivisionCodeOwner | null>;
+  create(division: Division, audit: AuditEntry): Promise<Division>;
+  update(division: Division, audit: AuditEntry): Promise<Division>;
+}
+
+/** Un colaborador como lo necesita organization: para validar y nombrar al jefe. */
+export type EmployeeRef = {
+  id: string;
+  fullName: string;
+  /** status === 'ACTIVO'. La regla vive en employees. */
+  isActive: boolean;
+  annulled: boolean;
+};
+
+/**
+ * Lectura de employees (D8). La declara organization, que es quien la usa, y
+ * la cumple employeeAssignments por tipado estructural: la conecta app.ts.
+ * organization no importa employees, así no hay ciclo.
+ */
+export interface IDivisionEmployeesReader {
+  /** Los que existen, incluidos los anulados: el consumidor decide qué acepta. */
+  findEmployees(ids: readonly string[]): Promise<EmployeeRef[]>;
+}

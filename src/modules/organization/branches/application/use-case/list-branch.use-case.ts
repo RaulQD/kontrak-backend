@@ -1,8 +1,4 @@
-import {
-  BranchFilters,
-  IBranchRepository,
-  Page,
-} from '../port/branch.repository.port';
+import { BranchFilters, IBranchRepository, Page } from '../port/branch.port';
 import { BranchOutput, toBranchOutput } from '../dto/branch.dto';
 
 export class ListBranchesUseCase {

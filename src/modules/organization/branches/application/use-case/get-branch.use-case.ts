@@ -1,6 +1,6 @@
 import { BranchNotFoundError } from '../../domain/errors/branch.error';
 import { BranchOutput, toBranchOutput } from '../dto/branch.dto';
-import { IBranchRepository } from '../port/branch.repository.port';
+import { IBranchRepository } from '../port/branch.port';
 
 export class GetBranchUseCase {
   constructor(private readonly branchRepository: IBranchRepository) {}

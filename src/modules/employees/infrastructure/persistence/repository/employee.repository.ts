@@ -25,6 +25,19 @@ import {
   EmployeeNotFoundError,
   DuplicateEmailError,
 } from '../../../domain/errors/employee.error';
+import { buildFullName } from '../../../domain/full-name';
+
+/**
+ * Un colaborador como lo pide organization para el jefe de una división
+ * (US-034). Cumple su EmployeeRef por tipado estructural, sin importarlo.
+ */
+export type EmployeeRef = {
+  id: string;
+  fullName: string;
+  /** status === 'ACTIVO' */
+  isActive: boolean;
+  annulled: boolean;
+};
 
 export class PrismaEmployeeRepository implements IEmployeeRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -204,5 +217,30 @@ export class PrismaEmployeeRepository implements IEmployeeRepository {
       select: { id: true },
     });
     return row !== null;
+  }
+  /**
+   * Para organization: el jefe de una división, para validarlo y nombrarlo
+   * (US-034, D8). Incluye a los anulados: organization decide qué acepta.
+   * El nombre se arma con buildFullName, no con la columna generada (§7.5).
+   */
+  async findRefs(ids: readonly string[]): Promise<EmployeeRef[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.employee.findMany({
+      where: { id: { in: [...ids] } },
+      select: {
+        id: true,
+        firstNames: true,
+        lastNameFather: true,
+        lastNameMother: true,
+        status: true,
+        deletedAt: true,
+      },
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      fullName: buildFullName(row),
+      isActive: row.status === 'ACTIVO',
+      annulled: row.deletedAt !== null,
+    }));
   }
 }

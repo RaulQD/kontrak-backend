@@ -30,8 +30,15 @@ import { PrismaPositionRepository } from './positions/infrastructure/persistence
 import { PositionController } from './positions/presentation/controller/position.controller';
 import { PositionRouter } from './positions/presentation/routes/position.routes';
 import { PrismaDivisionRepository } from './divisions/infrastructure/persistence/repository/divisions.repository';
+import type { IDivisionEmployeesReader } from './divisions/application/port/division.port';
+import { CreateDivisionUseCase } from './divisions/application/use-case/create-division.use-case';
+import { GetDivisionUseCase } from './divisions/application/use-case/get-division.use-case';
+import { ListDivisionsUseCase } from './divisions/application/use-case/list-divisions.use-case';
+import { UpdateDivisionUseCase } from './divisions/application/use-case/update-division.use-case';
+import { DivisionController } from './divisions/presentation/controller/divison.controller';
+import { DivisionRouter } from './divisions/presentation/routes/division.routes';
 import type { UnitRef } from './unit-ref';
-import { IBranchEmployeesReader } from './branches/application/port/branch.repository.port';
+import { IBranchEmployeesReader } from './branches/application/port/branch.port';
 import { IPositionEmployeesReader } from './positions/application/port/position.port';
 
 // Composition root de organization: el único archivo que otros módulos (y
@@ -70,10 +77,14 @@ const unitReaders = {
 /** Lo que organization necesita de afuera para armar sus rutas (TASK-09). */
 export interface OrganizationDeps {
   /**
-   * ¿Algún colaborador usa la sede o el puesto? Lo implementa employees y lo
-   * inyecta app.ts (D10): organization no importa employees, así no hay ciclo.
+   * Lo que organization lee de los colaboradores: si alguno usa una sede o un
+   * puesto (TASK-09) y quién es el jefe de una división (US-034, D8). Lo
+   * implementa employees y lo inyecta app.ts (D10): organization no importa
+   * employees, así no hay ciclo.
    */
-  employeeUsage: IBranchEmployeesReader & IPositionEmployeesReader;
+  employeeUsage: IBranchEmployeesReader &
+    IPositionEmployeesReader &
+    IDivisionEmployeesReader;
 }
 
 /**
@@ -121,11 +132,29 @@ export const buildOrganizationRouter = ({
     ),
   );
 
+  const divisionRouter = DivisionRouter(
+    new DivisionController(
+      new ListDivisionsUseCase(divisionRepository, employeeUsage),
+      new GetDivisionUseCase(divisionRepository, employeeUsage),
+      new CreateDivisionUseCase(
+        divisionRepository,
+        employeeUsage,
+        currentAuditContext,
+      ),
+      new UpdateDivisionUseCase(
+        divisionRepository,
+        employeeUsage,
+        currentAuditContext,
+      ),
+    ),
+  );
+
   const router = Router();
   router.use('/employer', employerRouter);
   router.use('/branches', branchRouter);
   router.use('/ubigeo', ubigeoRouter);
   router.use('/positions', positionRouter);
+  router.use('/divisions', divisionRouter);
   return router;
 };
 

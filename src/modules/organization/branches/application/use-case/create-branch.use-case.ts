@@ -9,10 +9,7 @@ import {
   CreateBranchInput,
   toBranchOutput,
 } from '../dto/branch.dto';
-import {
-  IBranchRepository,
-  IUbigeoReader,
-} from '../port/branch.repository.port';
+import { IBranchRepository, IUbigeoReader } from '../port/branch.port';
 import {
   DuplicateBranchCodeError,
   UbigeoNotFoundError,
