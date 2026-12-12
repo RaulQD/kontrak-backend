@@ -367,7 +367,7 @@ async function seedDivisions() {
   for (const division of DIVISIONS) {
     await prisma.division.upsert({
       where: { code: division.code },
-      update: { name: division.name },
+      update: {},
       create: { ...division },
     });
   }

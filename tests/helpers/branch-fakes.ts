@@ -7,7 +7,7 @@ import type {
   BranchCodeOwner,
   IBranchRepository,
   IUbigeoReader,
-} from '../../src/modules/organization/branches/application/port/branch.repository.port';
+} from '../../src/modules/organization/branches/application/port/branch.port';
 
 /** Fakes compartidos por los tests de los casos de uso de sedes. */
 export const BRANCH_ID = '11111111-1111-4111-8111-111111111111';

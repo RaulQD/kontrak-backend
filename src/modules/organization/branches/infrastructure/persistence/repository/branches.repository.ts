@@ -9,7 +9,7 @@ import {
   BranchFilters,
   IBranchRepository,
   Page,
-} from '../../../application/port/branch.repository.port';
+} from '../../../application/port/branch.port';
 import { Branch } from '../../../domain/entities/branch.entity';
 import {
   BranchNotFoundError,

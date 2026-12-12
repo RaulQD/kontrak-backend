@@ -15,10 +15,7 @@ import {
   toBranchOutput,
   UpdateBranchInput,
 } from '../dto/branch.dto';
-import {
-  IBranchRepository,
-  IUbigeoReader,
-} from '../port/branch.repository.port';
+import { IBranchRepository, IUbigeoReader } from '../port/branch.port';
 
 export class UpdateBranchUseCase {
   constructor(
