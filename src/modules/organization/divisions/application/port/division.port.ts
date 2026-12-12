@@ -18,6 +18,8 @@ export interface IDivisionRepository {
   findCodeOwner(code: string): Promise<DivisionCodeOwner | null>;
   create(division: Division, audit: AuditEntry): Promise<Division>;
   update(division: Division, audit: AuditEntry): Promise<Division>;
+  softDelete(id: string, deletedAt: Date, audit: AuditEntry): Promise<void>;
+  isInUse(id: string): Promise<boolean>;
 }
 
 /** Un colaborador como lo necesita organization: para validar y nombrar al jefe. */
@@ -37,4 +39,6 @@ export type EmployeeRef = {
 export interface IDivisionEmployeesReader {
   /** Los que existen, incluidos los anulados: el consumidor decide qué acepta. */
   findEmployees(ids: readonly string[]): Promise<EmployeeRef[]>;
+  /** ¿Algún colaborador no anulado (vigente o cesado) la tiene asignada? (D7) */
+  hasEmployeesInDivision(divisionId: string): Promise<boolean>;
 }

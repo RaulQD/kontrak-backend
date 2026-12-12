@@ -97,6 +97,55 @@ export class PrismaDivisionRepository implements IDivisionRepository {
       throw this.translate(error, division);
     }
   }
+  async softDelete(
+    id: string,
+    deletedAt: Date,
+    audit: AuditEntry,
+  ): Promise<void> {
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.division.update({
+          where: { id, deletedAt: null },
+          data: { deletedAt },
+        });
+        await writeAudit(tx, audit);
+      });
+    } catch (error) {
+      if (isRecordNotFound(error)) throw new DivisionNotFoundError(id);
+      throw error;
+    }
+  }
+  async isInUse(id: string): Promise<boolean> {
+    const [contract, position] = await Promise.all([
+      this.prisma.contract.findFirst({
+        where: { divisionId: id },
+        select: { id: true },
+      }),
+      this.prisma.position.findFirst({
+        where: { divisionId: id, deletedAt: null },
+        select: { id: true },
+      }),
+    ]);
+    return contract !== null || position !== null;
+  }
+  /**
+   * Para employees: las divisiones vigentes que dirige un colaborador (D9).
+   * Una división anulada no cuenta. También la usará US-008b.
+   */
+  async findManagedBy(employeeId: string): Promise<UnitRef[]> {
+    const rows = await this.prisma.division.findMany({
+      where: { managerEmployeeId: employeeId, deletedAt: null },
+      select: { id: true, name: true, isActive: true, deletedAt: true },
+      orderBy: [{ code: 'asc' }],
+    });
+    return rows.map(({ id, name, isActive, deletedAt }) => ({
+      id,
+      name,
+      isActive,
+      annulled: deletedAt !== null,
+    }));
+  }
+
   async findRefs(ids: readonly string[]): Promise<UnitRef[]> {
     if (ids.length === 0) return [];
     const rows = await this.prisma.division.findMany({

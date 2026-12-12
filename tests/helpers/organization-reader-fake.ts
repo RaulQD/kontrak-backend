@@ -33,14 +33,19 @@ export const ACTIVE_UNITS: Record<AssignmentKind, OrgUnitRef[]> = {
   division: [unit(ORG.division, 'ESTACIONAMIENTOS')],
 };
 
-/** organization en memoria para los tests de employees (TASK-09). */
+/**
+ * organization en memoria para los tests de employees (TASK-09). `managed`
+ * son las divisiones vigentes que dirige el colaborador (US-034, D9).
+ */
 export const makeOrganizationReader = (
   units: Partial<Record<AssignmentKind, OrgUnitRef[]>> = ACTIVE_UNITS,
+  managed: OrgUnitRef[] = [],
 ) => {
   const findUnits = vi.fn(
     async (kind: AssignmentKind, ids: readonly string[]) =>
       (units[kind] ?? []).filter((u) => ids.includes(u.id)),
   );
-  const reader: IOrganizationReader = { findUnits };
-  return { reader, findUnits };
+  const findDivisionsManagedBy = vi.fn(async () => managed);
+  const reader: IOrganizationReader = { findUnits, findDivisionsManagedBy };
+  return { reader, findUnits, findDivisionsManagedBy };
 };

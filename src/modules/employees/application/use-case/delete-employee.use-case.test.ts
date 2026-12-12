@@ -6,8 +6,14 @@ import {
 } from '../../domain/entities/employee.entity';
 import {
   EmployeeHasContractsError,
+  EmployeeManagesDivisionError,
   EmployeeNotFoundError,
 } from '../../domain/errors/employee.error';
+import {
+  ORG,
+  makeOrganizationReader,
+  unit,
+} from '../../../../../tests/helpers/organization-reader-fake';
 import { DeleteEmployeeUseCase } from './delete-employee.use-case';
 
 const ID = '7d0b6c0e-0a0e-4f9b-9a57-2f4b6d1c3e10';
@@ -60,9 +66,13 @@ const makeRepository = (
   hasContracts: vi.fn().mockResolvedValue(opts.contracts ?? false),
 });
 
-const makeUseCase = (repository = makeRepository()) =>
+const makeUseCase = (
+  repository = makeRepository(),
+  organization = makeOrganizationReader().reader,
+) =>
   new DeleteEmployeeUseCase(
     repository,
+    organization,
     () => CONTEXT,
     () => NOW,
   );
@@ -112,5 +122,46 @@ describe('DeleteEmployeeUseCase (anulación registral, D4)', () => {
     expect(error.statusCode).toBe(409);
     expect(error.message).toMatch(/cese/);
     expect(repository.softDelete).not.toHaveBeenCalled();
+  });
+
+  describe('jefe de una división (US-034, D9)', () => {
+    it('409 si dirige una división vigente, y no anula', async () => {
+      const repository = makeRepository();
+      const { reader, findDivisionsManagedBy } = makeOrganizationReader(
+        undefined,
+        [unit(ORG.division, 'ESTACIONAMIENTOS')],
+      );
+
+      await expect(makeUseCase(repository, reader).execute(ID)).rejects.toThrow(
+        new EmployeeManagesDivisionError(['ESTACIONAMIENTOS']).message,
+      );
+      expect(findDivisionsManagedBy).toHaveBeenCalledWith(ID);
+      expect(repository.softDelete).not.toHaveBeenCalled();
+    });
+
+    it('nombra todas las divisiones que dirige', async () => {
+      const { reader } = makeOrganizationReader(undefined, [
+        unit(ORG.division, 'ESTACIONAMIENTOS'),
+        unit(ORG.branch, 'VALET'),
+      ]);
+
+      await expect(
+        makeUseCase(makeRepository(), reader).execute(ID),
+      ).rejects.toThrow(
+        'El colaborador es jefe de las divisiones ESTACIONAMIENTOS, VALET: asigna otro jefe antes de anularlo',
+      );
+    });
+
+    it('con contratos responde el 409 de contratos sin consultar las divisiones', async () => {
+      const { reader, findDivisionsManagedBy } = makeOrganizationReader(
+        undefined,
+        [unit(ORG.division, 'ESTACIONAMIENTOS')],
+      );
+
+      await expect(
+        makeUseCase(makeRepository({ contracts: true }), reader).execute(ID),
+      ).rejects.toThrow(EmployeeHasContractsError);
+      expect(findDivisionsManagedBy).not.toHaveBeenCalled();
+    });
   });
 });

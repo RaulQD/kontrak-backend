@@ -218,6 +218,13 @@ export class PrismaEmployeeRepository implements IEmployeeRepository {
     });
     return row !== null;
   }
+  async existsInDivision(divisionId: string): Promise<boolean> {
+    const row = await this.prisma.employee.findFirst({
+      where: { divisionId, deletedAt: null },
+      select: { id: true },
+    });
+    return row !== null;
+  }
   /**
    * Para organization: el jefe de una división, para validarlo y nombrarlo
    * (US-034, D8). Incluye a los anulados: organization decide qué acepta.

@@ -56,6 +56,10 @@ export const ACTIVE_MANAGERS: EmployeeRef[] = [
 type FakeOptions = {
   current?: Division | null;
   codeOwner?: DivisionCodeOwner | null;
+  /** Contratos o puestos la usan (D7). */
+  inUse?: boolean;
+  /** Algún colaborador no anulado la tiene asignada (D7). */
+  employeesInDivision?: boolean;
   /** Los colaboradores que employees conoce, incluidos cesados y anulados. */
   employees?: EmployeeRef[];
 };
@@ -63,6 +67,8 @@ type FakeOptions = {
 export const makeFakes = ({
   current = null,
   codeOwner = null,
+  inUse = false,
+  employeesInDivision = false,
   employees = ACTIVE_MANAGERS,
 }: FakeOptions = {}) => {
   // Lo guardado vuelve con la fecha que pondría la base.
@@ -79,11 +85,14 @@ export const makeFakes = ({
     findCodeOwner: vi.fn().mockResolvedValue(codeOwner),
     create: vi.fn().mockImplementation(saved),
     update: vi.fn().mockImplementation(saved),
+    softDelete: vi.fn().mockResolvedValue(undefined),
+    isInUse: vi.fn().mockResolvedValue(inUse),
   };
   const employeeReader = {
     findEmployees: vi.fn(async (ids: readonly string[]) =>
       employees.filter((ref) => ids.includes(ref.id)),
     ),
+    hasEmployeesInDivision: vi.fn().mockResolvedValue(employeesInDivision),
   };
   return {
     repository,

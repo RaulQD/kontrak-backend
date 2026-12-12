@@ -6,13 +6,16 @@ import {
 import { Employee } from '../../domain/entities/employee.entity';
 import {
   EmployeeHasContractsError,
+  EmployeeManagesDivisionError,
   EmployeeNotFoundError,
 } from '../../domain/errors/employee.error';
 import { IEmployeeRepository } from '../port/employee.repository.port';
+import { IOrganizationReader } from '../port/organization-reader.port';
 
 export class DeleteEmployeeUseCase {
   constructor(
     private readonly employeeRepository: IEmployeeRepository,
+    private readonly organizationReader: IOrganizationReader,
     private readonly auditContextProvider: AuditContextProvider,
     private readonly clock: () => Date = () => new Date(),
   ) {}
@@ -31,6 +34,12 @@ export class DeleteEmployeeUseCase {
       throw new EmployeeHasContractsError(
         'El colaborador tiene contratos; si dejó de trabajar, regístralo como cese',
       );
+    }
+    const managed = await this.organizationReader.findDivisionsManagedBy(
+      employee.id,
+    );
+    if (managed.length > 0) {
+      throw new EmployeeManagesDivisionError(managed.map((d) => d.name));
     }
     const deletedAt = this.clock();
     await this.employeeRepository.softDelete(

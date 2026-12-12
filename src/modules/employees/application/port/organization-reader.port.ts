@@ -18,4 +18,9 @@ export interface IOrganizationReader {
     kind: AssignmentKind,
     ids: readonly string[],
   ): Promise<OrgUnitRef[]>;
+  /**
+   * Las divisiones vigentes que dirige el colaborador (US-034, D9). Mientras
+   * dirija alguna, no se lo puede anular.
+   */
+  findDivisionsManagedBy(employeeId: string): Promise<OrgUnitRef[]>;
 }

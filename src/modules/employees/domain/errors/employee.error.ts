@@ -59,6 +59,18 @@ export class EmployeeHasContractsError extends ConflictError {
     super(message);
   }
 }
+/** Dirige divisiones vigentes: primero hay que cambiar el jefe (US-034, D9). */
+export class EmployeeManagesDivisionError extends ConflictError {
+  constructor(divisionNames: readonly string[]) {
+    const which =
+      divisionNames.length === 1
+        ? `la división ${divisionNames[0]}`
+        : `las divisiones ${divisionNames.join(', ')}`;
+    super(
+      `El colaborador es jefe de ${which}: asigna otro jefe antes de anularlo`,
+    );
+  }
+}
 
 export class DuplicateEmailError extends ConflictError {
   constructor(email: string) {

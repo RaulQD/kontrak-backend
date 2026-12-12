@@ -5,6 +5,7 @@ import {
   GetDivisionUseCase,
   ListDivisionsUseCase,
   UpdateDivisionUseCase,
+  DeleteDivisionUseCase,
 } from '../../application/use-case';
 import {
   CreateDivisionBody,
@@ -20,6 +21,7 @@ export class DivisionController {
     private readonly getDivision: GetDivisionUseCase,
     private readonly createDivisionUseCase: CreateDivisionUseCase,
     private readonly updateDivisionUseCase: UpdateDivisionUseCase,
+    private readonly deleteDivisionUseCase: DeleteDivisionUseCase,
   ) {}
 
   public list = catchError(async (req: Request, res: Response) => {
@@ -49,5 +51,9 @@ export class DivisionController {
       req.body as UpdateDivisionBody,
     );
     return ApiResponse.success(res, result, 'Se actualizó la división');
+  });
+  public remove = catchError(async (req: Request, res: Response) => {
+    await this.deleteDivisionUseCase.execute(String(req.params.id));
+    return ApiResponse.ok(res, 'División anulada');
   });
 }

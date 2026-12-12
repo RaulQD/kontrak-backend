@@ -32,14 +32,18 @@ const employeeController = new EmployeeController(
     organizationReader,
     currentAuditContext,
   ),
-  new DeleteEmployeeUseCase(employeeRepository, currentAuditContext),
+  new DeleteEmployeeUseCase(
+    employeeRepository,
+    organizationReader,
+    currentAuditContext,
+  ),
 );
 
 export const employeesRouter = EmployeeRouter(employeeController);
 
 /**
- * Para organization: ¿algún colaborador no anulado usa esta sede o puesto?
- * (TASK-09) y ¿quién es el jefe de una división? (US-034). Cumple sus puertos
+ * Para organization: ¿algún colaborador no anulado usa esta sede, puesto
+ * (TASK-09) o división? y ¿quién es el jefe de una división? (US-034). Cumple sus puertos
  * IBranchEmployeesReader, IPositionEmployeesReader e IDivisionEmployeesReader
  * por tipado estructural, y lo conecta app.ts (D10): organization no importa
  * employees, así no hay ciclo.
@@ -48,5 +52,7 @@ export const employeeAssignments = {
   hasEmployeesInBranch: (id: string) => employeeRepository.existsInBranch(id),
   hasEmployeesInPosition: (id: string) =>
     employeeRepository.existsInPosition(id),
+  hasEmployeesInDivision: (id: string) =>
+    employeeRepository.existsInDivision(id),
   findEmployees: (ids: readonly string[]) => employeeRepository.findRefs(ids),
 };
