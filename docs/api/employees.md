@@ -112,8 +112,8 @@ Cada colaborador puede tener asignada una sede, un puesto y una división: dónd
   - con `is_active = false`: 422 `La sede <id> está inactiva` (`El puesto <id> está inactivo`, `La división <id> está inactiva`).
 - **Solo se valida lo que cambia.** Si la sede de un colaborador se desactiva después, la conserva, y un `PATCH` de otro campo responde 200.
 - **Mayúsculas.** Los ids se guardan en minúsculas. Enviar el mismo id en mayúsculas no cuenta como cambio.
-- **La división todavía no tiene API** (llega con US-034): el front no muestra ese campo, pero la API ya lo acepta. Las sedes y los puestos se eligen de `GET /api/organization/branches` y `GET /api/organization/positions` (ver `docs/api/organization.md`).
-- **Efecto en organización.** Una sede o un puesto asignados a un colaborador vigente o cesado no se pueden anular: 409 en `DELETE /api/organization/branches/:id` y `DELETE /api/organization/positions/:id`. Los colaboradores anulados no cuentan.
+- **De dónde salen las opciones.** Las sedes, los puestos y las divisiones se eligen de `GET /api/organization/branches`, `GET /api/organization/positions` y `GET /api/organization/divisions` (US-034; ver `docs/api/organization.md`).
+- **Efecto en organización.** Una sede, un puesto o una división asignados a un colaborador vigente o cesado no se pueden anular: 409 en el `DELETE` de cada uno. Los colaboradores anulados no cuentan.
 
 ```json
 "branch": { "id": "e8ee4471-0811-4bd5-8e90-bbf3602ea38f", "name": "Playa Larcomar" },
@@ -281,6 +281,13 @@ La anulación corrige un alta que **no debió existir**: un registro duplicado, 
 - El colaborador deja de aparecer en el listado, y el detalle, la edición y una segunda anulación responden 404.
 - Su documento, su código y su correo quedan libres para volver a registrarlos.
 - **Con contratos no se anula.** Si tiene al menos un contrato, anulado o no, responde 409 `El colaborador tiene contratos; si dejó de trabajar, regístralo como cese`, y no cambia nada.
+- **Un jefe de división no se anula (US-034).** Si dirige alguna división vigente, responde 409 y no cambia nada. Primero hay que cambiar o quitar el jefe con `PATCH /api/organization/divisions/:id`. Las divisiones anuladas no cuentan. Si además tiene contratos, responde el 409 de contratos.
+
+  ```json
+  { "success": false, "message": "El colaborador es jefe de la división Administración: asigna otro jefe antes de anularlo", "code": "CONFLICT" }
+  ```
+
+  Si dirige varias, las nombra todas, en el orden de sus códigos: `El colaborador es jefe de las divisiones Administración, Valet Parking: …`.
 - Requiere `colaborador:cesar`, el mismo permiso del cese: HR_ANALYST puede editar, pero no anular.
 
 ## Auditoría
@@ -309,17 +316,17 @@ Los valores sensibles también quedan en `audit_logs`, porque ahí se registra q
 
 ## Pendiente en otras historias
 
-- **US-022:** cese del colaborador.
+- **US-022:** cese del colaborador. Al cesar a un jefe, sus divisiones quedarán sin jefe (US-034, D10).
 - **US-008b:** filtrar por división (el alcance del jefe). Hoy el listado no filtra por sede, puesto ni división.
 - **US-024:** historial de cambios de puesto, sede y división.
-- **US-034:** API de divisiones (y el select de división en el front) y su jefe (`divisions.manager_employee_id`, que ya existe).
-- **US-038:** activar y desactivar sedes y puestos (`is_active`). Hasta entonces, el 422 por inactivo solo se ve si se cambia la base a mano.
+- **US-038:** activar y desactivar sedes, puestos y divisiones (`is_active`). Hasta entonces, el 422 por inactivo solo se ve si se cambia la base a mano.
 
 ## Pruebas
 
-- **Unitarias:** `src/modules/employees/**/*.test.ts`. La asignación está en `domain/entities/employee.entity.test.ts`, `application/assignment.test.ts`, los cinco casos de uso, el DTO y el mapper, con el fake de `tests/helpers/organization-reader-fake.ts`.
+- **Unitarias:** `src/modules/employees/**/*.test.ts`. La asignación está en `domain/entities/employee.entity.test.ts`, `application/assignment.test.ts`, los cinco casos de uso, el DTO y el mapper, con el fake de `tests/helpers/organization-reader-fake.ts`. El 409 al anular a un jefe (US-034) está en `delete-employee.use-case.test.ts`.
 - **e2e:**
   - `tests/e2e/employees.e2e.test.ts`, `employees-write.e2e.test.ts` y `employees-email.e2e.test.ts`: lectura, escritura y correo corporativo.
   - `tests/e2e/employees-assignment.e2e.test.ts` (TASK-09): alta y edición con asignación, los 422 por inexistente, anulada, inactiva o mal formada, la auditoría y que el mismo id en mayúsculas no audita.
   - `tests/e2e/employee-assignment-table.e2e.test.ts` (TASK-09): columnas, FK con `ON DELETE RESTRICT`, índices y `ux_users_employee_id_active`.
-- **Postman** (`docs/postman/Kontrak-API.postman_collection.json`): carpetas 2 a 6 y la 13, `Colaboradores · asignación (TASK-09)`. Ejecuta antes la carpeta `1. Auth`.
+  - `tests/e2e/organization-divisions-in-use.e2e.test.ts` (US-034): el 409 al anular a un jefe, y que después de quitarle la jefatura se anula.
+- **Postman** (`docs/postman/Kontrak-API.postman_collection.json`): carpetas 2 a 6, la 13 (`Colaboradores · asignación`, TASK-09) y la 14 (`Organización · divisiones`, US-034, que incluye el 409 al anular a un jefe). Ejecuta antes la carpeta `1. Auth`.
