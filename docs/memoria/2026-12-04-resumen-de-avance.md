@@ -1,7 +1,7 @@
 # Resumen de avance del backend: Kontrak / Apparka HRIS
 
-**Fecha de corte:** 2026-12-12 (US-034 en curso: PR 1 verificado, sin commit)
-**Rama de referencia:** `develop` en `05de562` (merge del PR #59). El trabajo en curso está en `feature/us-034-divisiones`.
+**Fecha de corte:** 2026-12-12 (US-034 mergeada: PR #60 a #63)
+**Rama de referencia:** `develop` en `c1b1069` (merge del PR #63)
 **Repositorio:** `kontrak-backend`
 
 Este documento reúne lo que hemos hecho con Claude hasta ahora: historias terminadas, decisiones, convenciones, errores encontrados y lo que sigue. Sirve para retomar el trabajo sin releer las conversaciones.
@@ -41,7 +41,7 @@ Este documento reúne lo que hemos hecho con Claude hasta ahora: historias termi
 - **Los puertos son del consumidor.** Ejemplo: `IUbigeoReader` vive en `branches` y lo implementa el catálogo de ubigeo, que lo cumple por tipado estructural sin importar nada de `branches`.
 
 ### Módulo `organization`
-Tiene 5 submódulos (`employer`, `branches`, `ubigeo`, `positions` y `divisions`) y un solo `organization/index.ts`, que arma cada submódulo y monta sus rutas. En `develop`, `divisions` solo tiene el repositorio con `findRefs`; el PR 1 de US-034 (en curso) le agrega lectura, alta y edición.
+Tiene 5 submódulos (`employer`, `branches`, `ubigeo`, `positions` y `divisions`) y un solo `organization/index.ts`, que arma cada submódulo y monta sus rutas. Desde US-034, `divisions` tiene CRUD completo y los puestos pueden pertenecer a una división (leen las divisiones con su propio puerto, `IPositionDivisionReader`, que cumple `PrismaDivisionRepository` dentro del mismo módulo).
 
 Desde TASK-09 el router se arma con una **fábrica**, porque anular sedes y puestos necesita saber si hay colaboradores, y `organization` no puede importar `employees` (sería un ciclo). `app.ts` inyecta lo que exporta `employees`:
 
@@ -57,12 +57,12 @@ export const buildOrganizationRouter = ({ employeeUsage }: OrganizationDeps): Ro
   router.use('/branches', branchRouter);
   router.use('/ubigeo', ubigeoRouter);
   router.use('/positions', positionRouter);
-  router.use('/divisions', divisionRouter); // PR 1 de US-034
+  router.use('/divisions', divisionRouter); // US-034
   return router;
 };
 ```
 
-- Con US-034, `employeeUsage` también cumple `IDivisionEmployeesReader` (`findEmployees(ids)`, para validar y nombrar al jefe).
+- Con US-034, `employeeUsage` también cumple `IDivisionEmployeesReader` (`findEmployees(ids)` para validar y nombrar al jefe, y `hasEmployeesInDivision(id)` para anular), y `organizationUnits` exporta `findDivisionsManagedBy(employeeId)`, que usa `employees` para no anular a un jefe (y usará US-008b).
 
 - **Lo que exporta para otros módulos:** `buildOrganizationRouter`, `organizationUnits` (sedes, puestos y divisiones por id, también las inactivas y anuladas), `ubigeoExists` y `readEmployer`.
 - Las rutas de cada submódulo son **relativas** (`'/'`, `'/:id'`). El prefijo lo pone `index.ts`.
@@ -274,16 +274,16 @@ Anular pone la fecha en `deleted_at`, sin borrar la fila. Así se conserva el ra
 
 Orden en `06`: **US-034** (divisiones con jefe, 3 pts) → **US-008b** (alcance por división, 2 pts) → **US-022** (cese con efectos). Se propuso cambiarlo a **US-034 → US-022 → US-008b**, porque US-008b depende del árbol de jefatura que falta confirmar con RR. HH. (más abajo). El cambio no está confirmado.
 
-### US-034 · Divisiones con jefe (en curso)
+### US-034 · Divisiones con jefe (PR #60 a #63). DoD 3/4
 
-El plan está en `US-034-plan-de-implementacion.md` (entregado en el chat) y se reparte en 4 PR:
+La casilla que falta, «el caso del jefe cesado», se cierra con US-022 (D10). El plan está en `US-034-plan-de-implementacion.md` (entregado en el chat).
 
 | PR | Contenido | Estado |
 |---|---|---|
-| 1 | Lectura, alta y edición (`GET`, `GET /:id`, `POST`, `PATCH`), `findRefs` en `employees` y seed de solo alta | **Verificado el 2026-12-12**, sin commit |
-| 2 | Anular (`DELETE`) con «en uso» y el 409 al anular a un colaborador que es jefe (D9) | Pendiente |
-| 3 | Puestos con división (D12) | Pendiente |
-| 4 | `docs/api/organization.md`, `docs/api/employees.md` y la carpeta 14 de Postman (Claude) | Pendiente |
+| #60 | Lectura, alta y edición (`GET`, `GET /:id`, `POST`, `PATCH`), `findRefs` en `employees` y seed de solo alta | Mergeado |
+| #61 | Anular (`DELETE`) con «en uso» y el 409 al anular a un colaborador que es jefe (D9) | Mergeado |
+| #62 | Puestos con división (D12) | Mergeado |
+| #63 | `docs/api/organization.md`, `docs/api/employees.md` y la carpeta 14 de Postman (Claude) | Mergeado |
 
 **Decisiones (todas confirmadas)**
 
@@ -305,15 +305,15 @@ El plan está en `US-034-plan-de-implementacion.md` (entregado en el chat) y se 
 | D14 | Listado con `page`, `limit` (hasta 100) y `search` (código o nombre), ordenado por código |
 | D15 | Anular no se deshace por la API: el front confirma antes de anular, la recuperación es por SQL y la ruta queda como US-090 |
 
-**PR 1, cómo quedó**
+**PR #60, cómo quedó**
 - Submódulo completo en `organization/divisions/`. `application/manager.ts` tiene `assertManagerAssignable` y `loadManagers`, que nombra a los jefes de toda una página con una sola consulta y sin ids repetidos.
 - `employees`: `findRefs(ids)` en el repositorio (método de la clase, no del puerto) y `findEmployees` en `employeeAssignments`.
 - Tests: `tests/helpers/division-fakes.ts`, 4 archivos unitarios (37 tests) y `tests/e2e/organization-divisions.e2e.test.ts` (46 tests; los colaboradores se crean con Prisma, DNIs `640000xx`, apellido `E2E-DIVISIONES`).
 - Verificación: `type-check`, Prettier y `lint` limpios; unitarios 46 archivos y 386 tests; e2e 20 archivos y 320 tests, sin dejar filas.
-- En el mismo cambio, Raul renombró `branches/application/port/branch.repository.port.ts` a `branch.port.ts`. El contenido es idéntico y los imports están actualizados. Conviene que vaya en un commit propio (`refactor: renombrar el puerto de sedes`).
+- En el mismo PR entró el renombre de `branches/application/port/branch.repository.port.ts` a `branch.port.ts` (sin cambios de contenido). No pudo ir en un commit propio porque `organization/index.ts` tenía los dos cambios.
 - Opcional: el controlador se llama `presentation/controller/divison.controller.ts` (con un error de tipeo en el nombre).
 
-**Lo que encontró la revisión del PR 1** (todo corregido):
+**Lo que encontró la revisión del PR #60** (todo corregido):
 1. En el schema del `PATCH` decía `Param:` en vez de `params:`, así que todo `PATCH` respondía 422.
 2. A la ruta del `PATCH` le faltaba `controller.update`.
 3. El DTO devolvía las fechas como `Date`. Por HTTP se ven igual, pero los demás DTO devuelven texto ISO y los tests lo esperan.
@@ -321,9 +321,25 @@ El plan está en `US-034-plan-de-implementacion.md` (entregado en el chat) y se 
 5. Al mover el controlador de carpeta quedó un import roto en `organization/index.ts`: `type-check` fallaba.
 6. Faltaban comas de Prettier y había mensajes con errores de tipeo.
 
+**PR #61 y #62, cómo quedaron**
+- `DeleteDivisionUseCase`: contratos y puestos primero (`isInUse`), y solo si no está en uso pregunta a `employees` (`||` con corte). En `employees`, `existsInDivision`, el puerto `IOrganizationReader.findDivisionsManagedBy` y `EmployeeManagesDivisionError` (409, nombra todas las divisiones que dirige).
+- Puestos: `application/division.ts` con `assertDivisionAssignable` y `loadDivisionNames`; el DTO saca `divisionId` y pone `division`. Se corrigió de paso el `Omit` de `'canocicalName'` en el mapper (error de tipeo).
+- Tests nuevos: `delete-division.use-case.test.ts`, `divisions.repository.test.ts` (relanza todo error que no sea P2025), los de D9 en `delete-employee.use-case.test.ts`, y los e2e `organization-divisions-in-use.e2e.test.ts` (12) y `organization-positions-division.e2e.test.ts` (9).
+
+**Lo que encontró la revisión de los PR #61 y #62** (todo corregido):
+1. `DeleteDivisionUseCase` guardaba las dos consultas en constantes, así que siempre consultaba a `employees`. Es el mismo error del PR 3 de TASK-09: con `await` en constantes no hay corte; el `||` tiene que envolver los `await`.
+2. `softDelete` de divisiones no relanzaba los errores que no eran P2025: si fallaba la transacción, la API respondía 200 «División anulada» sin anular. Ningún test lo veía; se agregó `divisions.repository.test.ts`.
+3. La entidad de puestos no pasaba `divisionId` a minúsculas: un id en mayúsculas no pasaba el patrón de UUID (que solo acepta minúsculas) y respondía 422.
+4. Faltaban un `;` y una `,` de Prettier.
+
 **Lecciones**
-- Los 9 e2e del `PATCH` detectaron los errores 1 y 2, que el type-check no ve: una clave mal escrita en un schema de Zod compila igual.
+- Los 9 e2e del `PATCH` detectaron los errores 1 y 2 del PR #60, que el type-check no ve: una clave mal escrita en un schema de Zod compila igual.
 - Mover archivos de carpeta rompe imports que no se ven hasta correr `type-check`: correrlo antes de pedir la revisión.
+- Un `catch` que solo traduce un caso tiene que relanzar el resto. Los e2e no lo detectan porque la base no falla; hace falta un test unitario con un Prisma que falle.
+- Los ids que se comparan o se validan con un patrón se normalizan a minúsculas en la entidad, en `create` y en `withPatch`. Ya pasó en TASK-09, en el jefe de división y en la división del puesto.
+- La regla del corte con `||` ya se olvidó dos veces: conviene recordarla en la revisión de cada caso de uso de anular.
+
+**Postman, carpeta 14** (`14. Organización · divisiones (US-034)`): 33 requests y 60 aserciones. Crea dos colaboradores y dos divisiones por corrida, prueba el jefe, los 403/409/422, un puesto con división, la anulación bloqueada por ese puesto y el 409 al anular a un jefe, y al final lo anula todo. Los colaboradores llevan el apellido materno `POSTMAN`.
 
 ### Árbol de jefatura (pendiente de RR. HH.)
 
@@ -343,8 +359,8 @@ RR. HH. de Apparka confirmó que cada playa tiene su **administrador** y que hay
 
 ### Lo que sigue
 
-- Terminar US-034 (PR 2 a 4) y mover sus casillas en `06`.
-- **Chore de paginación**, después del PR 1: agregar `hasNextPage` y `hasPreviousPage` en `ApiResponse.paginated` (`src/shared/utils/api-response.ts`), que también calcularía `totalPages`, y quitar esa cuenta de los 4 controladores. Toca 5 aserciones e2e, 2 de Postman y 3 ejemplos de `docs/api`. No rompe el front: solo agrega campos.
+- **Siguiente historia:** US-022 (cese), si se confirma el cambio de orden; si no, US-008b, que necesita antes las respuestas de RR. HH. sobre el árbol de jefatura. Las notas técnicas de US-034 quedaron anotadas en US-022 y US-008b en `06`.
+- **Chore de paginación**, ya se puede hacer: agregar `hasNextPage` y `hasPreviousPage` en `ApiResponse.paginated` (`src/shared/utils/api-response.ts`), que también calcularía `totalPages`, y quitar esa cuenta de los 4 controladores. Toca las aserciones e2e y de Postman que comparan `pagination` completo y los ejemplos de `docs/api`. No rompe el front: solo agrega campos.
 - **US-022** usará `users.employee_id` para desactivar la cuenta del cesado, y dejará sin jefe la división que dirigía (D10).
 
 ---
@@ -407,10 +423,10 @@ Hay una nota técnica en US-087: `auth` no puede importar `employees`, porque `e
 
 ## 9. Pruebas de referencia
 
-| Suite | `develop` (`05de562`) | Con el PR 1 de US-034 |
+| Suite | Antes de US-034 (`05de562`) | `develop` tras US-034 (`c1b1069`) |
 |---|---|---|
-| Unitarios (`pnpm test`) | 42 archivos, 349 tests | 46 archivos, 386 tests |
-| e2e (`pnpm test:e2e`) | 19 archivos, 274 tests | 20 archivos, 320 tests |
+| Unitarios (`pnpm test`) | 42 archivos, 349 tests | 48 archivos, 411 tests |
+| e2e (`pnpm test:e2e`) | 19 archivos, 274 tests | 22 archivos, 342 tests |
 
 Carpetas de Postman (`docs/postman/Kontrak-API.postman_collection.json`):
 - 9: Empleador
@@ -418,6 +434,6 @@ Carpetas de Postman (`docs/postman/Kontrak-API.postman_collection.json`):
 - 11: Ubigeo (12 requests, 39 aserciones)
 - 12: Puestos (25 requests, 57 aserciones)
 - 13: Colaboradores · asignación (TASK-09, 23 requests)
-- 14: Divisiones (US-034): llega con el PR 4, después de la 13 y antes de la 7 en la corrida
+- 14: Divisiones (US-034, 33 requests, 60 aserciones)
 
-Corrida completa con newman: 212 requests y 451 aserciones en verde, con la carpeta 7 aparte (ver las lecciones de TASK-09).
+Corrida completa con newman (todas menos la 7): 258 requests y 527 aserciones en verde. Las carpetas 1 y 7 se corren aparte (12 requests y 12 aserciones), porque la 7 cierra las sesiones de HR_ANALYST.
