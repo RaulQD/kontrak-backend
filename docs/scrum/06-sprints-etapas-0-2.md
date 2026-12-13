@@ -628,11 +628,18 @@ Total: 88 puntos. Etapa 0: 12. Etapa 1: 37. Etapa 2: 39.
 - Con el `GET /api/organization/divisions` el front puede agregar el select de división en la ficha del colaborador: la API ya acepta `divisionId`.
 - Una división anulada no se puede restaurar por la API, igual que sedes y puestos: el front pide confirmación antes de anular y, si fue un error, se recupera con el SQL de `docs/api/organization.md`. La ruta para restaurar es US-090, en la bolsa de opcionales de `07` (§6.2).
 
+**Entrega (2026-12-12).**
+- **PR #60:** lectura, alta y edición (`GET`, `GET /:id`, `POST`, `PATCH`), `findRefs` en `employees` y `seedDivisions` de solo alta.
+- **PR #61:** anulación (`DELETE`) bloqueada por contratos, colaboradores no anulados o puestos no anulados, y el 409 al anular a un colaborador que es jefe de una división vigente (`organizationUnits.findDivisionsManagedBy`).
+- **PR #62:** puestos con división (`divisionId` en el `POST` y el `PATCH`, `division: { id, name }` en la salida y el filtro `?divisionId=`).
+- **PR #63:** `docs/api/organization.md`, `docs/api/employees.md` y la carpeta 14 de Postman.
+- **Decisiones:** sin migración; el código es único también contra las anuladas; el nombre no es único; el jefe tiene que estar `ACTIVO`, solo se valida cuando cambia y no tiene que pertenecer a la división; la salida trae `manager: { id, fullName }`; anular no se deshace por la API (US-090). El detalle está en el plan de US-034 y en `docs/memoria/`.
+
 **Definición de Hecho**
-- [ ] e2e de alta, jefe no activo, anulación bloqueada y permisos.
+- [x] e2e de alta, jefe no activo, anulación bloqueada y permisos.
 - [ ] El caso del jefe cesado se verifica junto con US-022.
-- [ ] `docs/api/organization.md` actualizado con divisiones.
-- [ ] PR revisado y mergeado a `develop`, con `lint`, `type-check`, tests, `depcruise` y e2e en verde.
+- [x] `docs/api/organization.md` actualizado con divisiones.
+- [x] PR revisado y mergeado a `develop`, con `lint`, `type-check`, tests, `depcruise` y e2e en verde. (`depcruise` sigue pendiente de TASK-04, como en el resto de los tickets).
 
 ### US-008b · Alcance por división
 
@@ -656,6 +663,10 @@ Total: 88 puntos. Etapa 0: 12. Etapa 1: 37. Etapa 2: 39.
 - [ ] Endpoint para vincular usuario y colaborador: `PUT /api/users/:id/employee`, con `usuario:gestionar`.
 
 **Notas técnicas.** `requirePermission` evalúa con OR. El alcance no se resuelve en el middleware.
+
+**Notas técnicas (de US-034).**
+- Las divisiones que dirige un colaborador ya se leen con `organizationUnits.findDivisionsManagedBy(employeeId)`, que solo devuelve las vigentes. El usuario se vincula a su colaborador por `users.employee_id`.
+- **Antes de empezar, confirmar el árbol de jefatura con RR. HH.** Según RR. HH., cada playa tiene un administrador y hay un jefe de los administradores (rangos: supervisor operativo, administrador, jefe de negocio y subgerentes). El alcance «solo mi división» de esta historia no cubre al administrador de playa. Las preguntas pendientes están en `docs/memoria/`.
 
 **Definición de Hecho**
 - [ ] e2e de la matriz de tres roles por dos divisiones.
@@ -689,6 +700,8 @@ Total: 88 puntos. Etapa 0: 12. Etapa 1: 37. Etapa 2: 39.
 **Pregunta abierta para RRHH:** ¿se registran ceses con fecha futura? Por defecto, no.
 
 **Notas técnicas.** Los consumidores de `contracts` e `insurance` llegan en las Etapas 2 y 3.
+
+**Notas técnicas (de US-034).** `organization` también consume `EmployeeTerminated`: deja sin jefe las divisiones vigentes que dirigía el cesado (`managerEmployeeId = null`) y escribe su fila de auditoría. Con eso se cierra la casilla «el caso del jefe cesado» de US-034.
 
 **Definición de Hecho**
 - [ ] Tests unitarios del bus: despacho tras el commit y fallo aislado de un consumidor.
