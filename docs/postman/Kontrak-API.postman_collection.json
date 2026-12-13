@@ -299,6 +299,66 @@
     {
       "key": "asgDni3",
       "value": ""
+    },
+    {
+      "key": "divRun",
+      "value": ""
+    },
+    {
+      "key": "divCodeA",
+      "value": ""
+    },
+    {
+      "key": "divCodeALower",
+      "value": ""
+    },
+    {
+      "key": "divCodeB",
+      "value": ""
+    },
+    {
+      "key": "divNameA",
+      "value": ""
+    },
+    {
+      "key": "divDni",
+      "value": ""
+    },
+    {
+      "key": "divDni2",
+      "value": ""
+    },
+    {
+      "key": "divEmployeeId",
+      "value": ""
+    },
+    {
+      "key": "divEmployeeIdUpper",
+      "value": ""
+    },
+    {
+      "key": "divEmployeeId2",
+      "value": ""
+    },
+    {
+      "key": "divEmployeeId2Upper",
+      "value": ""
+    },
+    {
+      "key": "divIdA",
+      "value": ""
+    },
+    {
+      "key": "divIdB",
+      "value": ""
+    },
+    {
+      "key": "divUpdatedAtA",
+      "value": ""
+    },
+    {
+      "key": "divPositionId",
+      "value": ""
     }
   ],
   "item": [
@@ -8220,7 +8280,7 @@
     },
     {
       "name": "12. Organización · puestos (US-035)",
-      "description": "CRUD de puestos (US-035). Ejecuta antes la carpeta 1. Auth.\n\nCrea dos puestos con nombres únicos por corrida (A con lo mínimo, B completo), los consulta y edita, prueba los 403, 409 y 422, y al final los anula: se puede correr las veces que quieras.\n\nEl 409 por puesto con contratos no está aquí porque los contratos todavía no tienen API; lo cubre tests/e2e/organization-positions.e2e.test.ts.\n\nEl 409 por un puesto con colaboradores asignados está en la carpeta 13 (TASK-09).",
+      "description": "CRUD de puestos (US-035). Ejecuta antes la carpeta 1. Auth.\n\nCrea dos puestos con nombres únicos por corrida (A con lo mínimo, B completo), los consulta y edita, prueba los 403, 409 y 422, y al final los anula: se puede correr las veces que quieras.\n\nEl 409 por puesto con contratos no está aquí porque los contratos todavía no tienen API; lo cubre tests/e2e/organization-positions.e2e.test.ts.\n\nEl 409 por un puesto con colaboradores asignados está en la carpeta 13 (TASK-09).\n\nLos puestos con división (US-034) están en la carpeta 14.",
       "item": [
         {
           "name": "201 · HR_ADMIN crea un puesto con lo mínimo",
@@ -9270,7 +9330,7 @@
     },
     {
       "name": "13. Colaboradores · asignación (TASK-09)",
-      "description": "Asignación vigente del colaborador: sede, puesto y división (TASK-09). Ejecuta antes la carpeta 1. Auth.\n\nCrea dos sedes y dos puestos con nombres únicos por corrida, da de alta dos colaboradores asignados, edita la asignación, prueba los 422 y los 409 por sedes y puestos en uso, y al final lo anula todo: se puede correr las veces que quieras.\n\nNo se pueden probar desde Postman (van en tests/e2e/employees-assignment.e2e.test.ts y tests/e2e/organization-in-use-employees.e2e.test.ts): la división (no tiene API hasta US-034), una sede o un puesto inactivos (is_active no se edita hasta US-038), que un colaborador cesado también cuente como en uso (no hay API de cese hasta US-022) y la fila de audit_logs.\n\nLos colaboradores que crea esta carpeta llevan el apellido materno POSTMAN. Limpieza:\nDELETE FROM employees WHERE last_name_mother = 'POSTMAN';",
+      "description": "Asignación vigente del colaborador: sede, puesto y división (TASK-09). Ejecuta antes la carpeta 1. Auth.\n\nCrea dos sedes y dos puestos con nombres únicos por corrida, da de alta dos colaboradores asignados, edita la asignación, prueba los 422 y los 409 por sedes y puestos en uso, y al final lo anula todo: se puede correr las veces que quieras.\n\nNo se pueden probar desde Postman (van en tests/e2e/employees-assignment.e2e.test.ts y tests/e2e/organization-in-use-employees.e2e.test.ts): una sede o un puesto inactivos (is_active no se edita hasta US-038), que un colaborador cesado también cuente como en uso (no hay API de cese hasta US-022) y la fila de audit_logs.\n\nLos colaboradores que crea esta carpeta llevan el apellido materno POSTMAN. Limpieza:\nDELETE FROM employees WHERE last_name_mother = 'POSTMAN';",
       "item": [
         {
           "name": "Preparación · crea la sede A",
@@ -10265,6 +10325,1345 @@
                 "exec": [
                   "{",
                   "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "14. Organización · divisiones (US-034)",
+      "description": "Divisiones con jefe (US-034). Ejecuta antes la carpeta 1. Auth.\n\nCrea dos colaboradores y dos divisiones con códigos únicos por corrida, prueba el jefe (alta, cambio, mismo dato sin escribir, quitarlo), los 403, 409 y 422, un puesto con división y el filtro de puestos, la anulación bloqueada por ese puesto y el 409 al anular a un colaborador que es jefe. Al final lo anula todo: se puede correr las veces que quieras.\n\nNo se pueden probar desde Postman (van en tests/e2e/organization-divisions.e2e.test.ts, organization-divisions-in-use.e2e.test.ts y organization-positions-division.e2e.test.ts): un jefe CESADO o de VACACIONES (no hay API de cese ni de estados hasta US-022 y US-030), una división inactiva (is_active no se edita hasta US-038), la división en uso por un contrato (los contratos todavía no tienen API) y la fila de audit_logs.\n\nLos colaboradores que crea esta carpeta llevan el apellido materno POSTMAN, como los de la carpeta 13. Limpieza:\nDELETE FROM employees WHERE last_name_mother = 'POSTMAN';",
+      "item": [
+        {
+          "name": "Preparación · crea el colaborador 1 (será jefe)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/employees",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"documentType\": \"DNI\",\n  \"documentNumber\": \"{{divDni}}\",\n  \"firstNames\": \"JEFE UNO\",\n  \"lastNameFather\": \"DIVISION\",\n  \"lastNameMother\": \"POSTMAN\",\n  \"hireDate\": \"2026-08-17\",\n  \"corporateEmail\": \"div.{{divDni}}@postman.test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  // Valores únicos por corrida: la carpeta se puede ejecutar muchas veces.",
+                  "  // Sin '9905': la carpeta 2 busca ese texto y espera un solo resultado.",
+                  "  const rnd = (min, max) => {",
+                  "    let value;",
+                  "    do value = String(Math.floor(min + Math.random() * (max - min)));",
+                  "    while (value.includes('9905'));",
+                  "    return value;",
+                  "  };",
+                  "  const run = Date.now().toString(36).toUpperCase();",
+                  "  pm.collectionVariables.set('divRun', run);",
+                  "  pm.collectionVariables.set('divCodeA', 'DIV-' + run + '-A');",
+                  "  pm.collectionVariables.set('divCodeALower', ('div-' + run + '-a').toLowerCase());",
+                  "  pm.collectionVariables.set('divCodeB', 'DIV-' + run + '-B');",
+                  "  pm.collectionVariables.set('divNameA', 'División A ' + run);",
+                  "  pm.collectionVariables.set('divDni', rnd(10000000, 89999999));",
+                  "  pm.collectionVariables.set('divDni2', rnd(10000000, 89999999));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 201', () => pm.response.to.have.status(201));",
+                  "  if (pm.response.code === 201) {",
+                  "    const id = pm.response.json().data.id;",
+                  "    pm.collectionVariables.set('divEmployeeId', id);",
+                  "    pm.collectionVariables.set('divEmployeeIdUpper', id.toUpperCase());",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Preparación · crea el colaborador 2",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/employees",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"documentType\": \"DNI\",\n  \"documentNumber\": \"{{divDni2}}\",\n  \"firstNames\": \"JEFE DOS\",\n  \"lastNameFather\": \"DIVISION\",\n  \"lastNameMother\": \"POSTMAN\",\n  \"hireDate\": \"2026-08-17\",\n  \"corporateEmail\": \"div.{{divDni2}}@postman.test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 201', () => pm.response.to.have.status(201));",
+                  "  if (pm.response.code === 201) {",
+                  "    const id = pm.response.json().data.id;",
+                  "    pm.collectionVariables.set('divEmployeeId2', id);",
+                  "    pm.collectionVariables.set('divEmployeeId2Upper', id.toUpperCase());",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "201 · HR_ADMIN crea la división A con jefe",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/divisions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"  {{divCodeALower}} \",\n  \"name\": \"  {{divNameA}}  \",\n  \"managerEmployeeId\": \"{{divEmployeeIdUpper}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "El código llega en minúsculas y con espacios, y el id del jefe en mayúsculas: se guardan normalizados."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 201', () => pm.response.to.have.status(201));",
+                  "  pm.test('mensaje', () => pm.expect(pm.response.json().message).to.eql('Se registró la división'));",
+                  "  const data = pm.response.json().data;",
+                  "  pm.test('normaliza el código y el nombre', () => {",
+                  "    pm.expect(data.code).to.eql(pm.collectionVariables.get('divCodeA'));",
+                  "    pm.expect(data.name).to.eql(pm.collectionVariables.get('divNameA'));",
+                  "  });",
+                  "  pm.test('el jefe sale con id en minúsculas y nombre completo', () => {",
+                  "    pm.expect(data.manager).to.eql({ id: pm.collectionVariables.get('divEmployeeId'), fullName: 'JEFE UNO DIVISION POSTMAN' });",
+                  "  });",
+                  "  pm.test('la salida no repite managerEmployeeId', () => pm.expect(data).to.not.have.property('managerEmployeeId'));",
+                  "  if (pm.response.code === 201) pm.collectionVariables.set('divIdA', data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "201 · crea la división B sin jefe",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/divisions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{divCodeB}}\",\n  \"name\": \"División B {{divRun}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 201', () => pm.response.to.have.status(201));",
+                  "  pm.test('sin jefe: manager null', () => pm.expect(pm.response.json().data.manager).to.be.null);",
+                  "  if (pm.response.code === 201) pm.collectionVariables.set('divIdB', pm.response.json().data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "409 · código repetido, aunque llegue en minúsculas",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/divisions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{divCodeALower}}\",\n  \"name\": \"Duplicada\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 409', () => pm.response.to.have.status(409));",
+                  "  pm.test('mensaje', () => pm.expect(pm.response.json().message).to.eql('Ya existe una división con el código ' + pm.collectionVariables.get('divCodeA')));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "422 · un jefe que no existe",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/divisions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"DIV-{{divRun}}-X\",\n  \"name\": \"Sin jefe válido\",\n  \"managerEmployeeId\": \"00000000-0000-4000-8000-000000000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 422', () => pm.response.to.have.status(422));",
+                  "  pm.test('mensaje', () => pm.expect(pm.response.json().message).to.eql('El colaborador 00000000-0000-4000-8000-000000000000 no existe'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "422 · varios campos inválidos",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/divisions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"VALET 01\",\n  \"name\": \"\",\n  \"managerEmployeeId\": \"carlos\",\n  \"isActive\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 422', () => pm.response.to.have.status(422));",
+                  "  pm.test('un error por cada campo, y body por el campo que no se acepta', () => {",
+                  "    const fields = pm.response.json().errors.map((e) => e.field);",
+                  "    pm.expect(fields).to.include.members(['code', 'name', 'managerEmployeeId', 'body']);",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · HR_ANALYST lista buscando por la corrida",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/divisions?search={{divRun}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAnalystToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "  const body = pm.response.json();",
+                  "  pm.test('las dos divisiones de la corrida, ordenadas por código', () => {",
+                  "    pm.expect(body.pagination.total).to.eql(2);",
+                  "    pm.expect(body.data.map((d) => d.code)).to.eql([pm.collectionVariables.get('divCodeA'), pm.collectionVariables.get('divCodeB')]);",
+                  "  });",
+                  "  pm.test('A trae a su jefe con nombre; B sin jefe', () => {",
+                  "    pm.expect(body.data[0].manager.fullName).to.eql('JEFE UNO DIVISION POSTMAN');",
+                  "    pm.expect(body.data[1].manager).to.be.null;",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · MANAGER ve el detalle de A",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/divisions/{{divIdA}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{managerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "  pm.test('es la división A', () => pm.expect(pm.response.json().data.id).to.eql(pm.collectionVariables.get('divIdA')));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "403 · EMPLOYEE no tiene organizacion:leer",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/divisions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employeeToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 403', () => pm.response.to.have.status(403));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "422 · listado con page decimal",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/divisions?page=1.5",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 422', () => pm.response.to.have.status(422));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "404 · detalle de una división que no existe",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/divisions/00000000-0000-4000-8000-000000000000",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 404', () => pm.response.to.have.status(404));",
+                  "  pm.test('mensaje', () => pm.expect(pm.response.json().message).to.eql('No se encontró una división con el id 00000000-0000-4000-8000-000000000000'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "422 · id que no es un UUID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/divisions/abc",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 422', () => pm.response.to.have.status(422));",
+                  "  pm.test('error en id', () => pm.expect(pm.response.json().errors[0]).to.eql({ field: 'id', message: 'El id debe ser un UUID' }));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · PATCH cambia el jefe de A por el colaborador 2",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/divisions/{{divIdA}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"managerEmployeeId\": \"{{divEmployeeId2}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "  pm.test('mensaje', () => pm.expect(pm.response.json().message).to.eql('Se actualizó la división'));",
+                  "  const data = pm.response.json().data;",
+                  "  pm.test('el jefe nuevo, con su nombre', () => pm.expect(data.manager).to.eql({ id: pm.collectionVariables.get('divEmployeeId2'), fullName: 'JEFE DOS DIVISION POSTMAN' }));",
+                  "  if (pm.response.code === 200) pm.collectionVariables.set('divUpdatedAtA', data.updatedAt);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · PATCH con los mismos datos no escribe",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/divisions/{{divIdA}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{divCodeALower}}\",\n  \"managerEmployeeId\": \"{{divEmployeeId2Upper}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "El mismo código en minúsculas y el mismo jefe en mayúsculas son los mismos datos: responde 200 sin escribir ni auditar."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "  pm.test('updatedAt no cambia', () => pm.expect(pm.response.json().data.updatedAt).to.eql(pm.collectionVariables.get('divUpdatedAtA')));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "409 · cambiar el código de A por el de B",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/divisions/{{divIdA}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{divCodeB}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 409', () => pm.response.to.have.status(409));",
+                  "  pm.test('mensaje', () => pm.expect(pm.response.json().message).to.eql('Ya existe una división con el código ' + pm.collectionVariables.get('divCodeB')));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "422 · PATCH con el cuerpo vacío",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/divisions/{{divIdA}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 422', () => pm.response.to.have.status(422));",
+                  "  pm.test('pide al menos un campo', () => pm.expect(pm.response.json().errors).to.deep.include({ field: 'body', message: 'Debe enviar al menos un campo' }));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "403 · HR_ANALYST no tiene organizacion:editar",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/divisions/{{divIdA}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAnalystToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"No debe cambiar\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 403', () => pm.response.to.have.status(403));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · PATCH pone al colaborador 1 como jefe de B",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/divisions/{{divIdB}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"managerEmployeeId\": \"{{divEmployeeId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "  pm.test('jefe asignado', () => pm.expect(pm.response.json().data.manager.id).to.eql(pm.collectionVariables.get('divEmployeeId')));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "409 · el colaborador 1 es jefe de B: no se puede anular",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/employees/{{divEmployeeId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "D9 de US-034: primero hay que cambiar o quitar el jefe de la división."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 409', () => pm.response.to.have.status(409));",
+                  "  pm.test('nombra la división', () => pm.expect(pm.response.json().message).to.eql('El colaborador es jefe de la división División B ' + pm.collectionVariables.get('divRun') + ': asigna otro jefe antes de anularlo'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "201 · crea un puesto en la división A",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/positions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"DIV {{divRun}} PUESTO\",\n  \"divisionId\": \"{{divIdA}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 201', () => pm.response.to.have.status(201));",
+                  "  const data = pm.response.json().data;",
+                  "  pm.test('el puesto trae su división con nombre', () => pm.expect(data.division).to.eql({ id: pm.collectionVariables.get('divIdA'), name: pm.collectionVariables.get('divNameA') }));",
+                  "  pm.test('la salida no repite divisionId', () => pm.expect(data).to.not.have.property('divisionId'));",
+                  "  if (pm.response.code === 201) pm.collectionVariables.set('divPositionId', data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · el listado de puestos filtra por la división A",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/positions?divisionId={{divIdA}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "  const body = pm.response.json();",
+                  "  pm.test('solo el puesto de la división A', () => {",
+                  "    pm.expect(body.pagination.total).to.eql(1);",
+                  "    pm.expect(body.data[0].id).to.eql(pm.collectionVariables.get('divPositionId'));",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "409 · la división A tiene un puesto: no se anula",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/organization/divisions/{{divIdA}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 409', () => pm.response.to.have.status(409));",
+                  "  pm.test('mensaje', () => pm.expect(pm.response.json().message).to.eql('La división tiene contratos, colaboradores o puestos asociados: no se puede anular'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · anula el puesto (limpieza)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/organization/positions/{{divPositionId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "403 · MANAGER no tiene organizacion:anular",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/organization/divisions/{{divIdA}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{managerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 403', () => pm.response.to.have.status(403));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · HR_ADMIN anula la división A",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/organization/divisions/{{divIdA}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Sin puestos, colaboradores ni contratos, se anula aunque tenga jefe."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "  pm.test('mensaje', () => pm.expect(pm.response.json().message).to.eql('División anulada'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "404 · la división anulada ya no se ve",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/divisions/{{divIdA}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 404', () => pm.response.to.have.status(404));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "409 · el código de una división anulada no se reutiliza",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/divisions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{divCodeA}}\",\n  \"name\": \"Otra\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 409', () => pm.response.to.have.status(409));",
+                  "  pm.test('mensaje', () => pm.expect(pm.response.json().message).to.eql('El código ' + pm.collectionVariables.get('divCodeA') + ' pertenece a una división anulada: usa otro código'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · el jefe de una división anulada sí se anula (colaborador 2)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/employees/{{divEmployeeId2}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · PATCH quita el jefe de B",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/divisions/{{divIdB}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"managerEmployeeId\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "  pm.test('sin jefe', () => pm.expect(pm.response.json().data.manager).to.be.null);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · ahora el colaborador 1 sí se anula (limpieza)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/employees/{{divEmployeeId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · anula la división B (limpieza)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/organization/divisions/{{divIdB}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "401 · sin token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/divisions",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 401', () => pm.response.to.have.status(401));",
                   "}"
                 ]
               }

@@ -1,6 +1,6 @@
 # API de organización (`/api/organization`)
 
-Módulo `modules/organization`. Tiene cuatro submódulos: los datos del empleador (US-031), las sedes (US-033), el catálogo de ubigeo (US-029) y los puestos (US-035). Las divisiones llegan con US-034.
+Módulo `modules/organization`. Tiene cinco submódulos: los datos del empleador (US-031), las sedes (US-033), el catálogo de ubigeo (US-029), los puestos (US-035) y las divisiones con su jefe (US-034).
 
 Todas las rutas exigen `Authorization: Bearer <accessToken>` (se obtiene con `POST /api/auth/login`).
 
@@ -23,15 +23,20 @@ Todas las rutas exigen `Authorization: Bearer <accessToken>` (se obtiene con `PO
 | `POST /api/organization/positions` | `organizacion:crear` | 201 | 401 · 403 · 409 · 422 |
 | `PATCH /api/organization/positions/:id` | `organizacion:editar` | 200 | 401 · 403 · 404 · 409 · 422 |
 | `DELETE /api/organization/positions/:id` | `organizacion:anular` | 200 | 401 · 403 · 404 · 409 · 422 |
+| `GET /api/organization/divisions` | `organizacion:leer` | 200 | 401 · 403 · 422 |
+| `GET /api/organization/divisions/:id` | `organizacion:leer` | 200 | 401 · 403 · 404 · 422 |
+| `POST /api/organization/divisions` | `organizacion:crear` | 201 | 401 · 403 · 409 · 422 |
+| `PATCH /api/organization/divisions/:id` | `organizacion:editar` | 200 | 401 · 403 · 404 · 409 · 422 |
+| `DELETE /api/organization/divisions/:id` | `organizacion:anular` | 200 | 401 · 403 · 404 · 409 · 422 |
 
 Qué puede hacer cada rol del seed:
 
 | Acción | Permiso | SUPER_ADMIN | HR_ADMIN | HR_ANALYST | MANAGER | EMPLOYEE |
 | --- | --- | :---: | :---: | :---: | :---: | :---: |
-| Ver el empleador, las sedes y los puestos | `organizacion:leer` | ✓ | ✓ | ✓ | ✓ | — |
-| Crear sedes y puestos | `organizacion:crear` | ✓ | ✓ | — | — | — |
-| Editar el empleador, las sedes y los puestos | `organizacion:editar` | ✓ | ✓ | — | — | — |
-| Anular sedes y puestos | `organizacion:anular` | ✓ | ✓ | — | — | — |
+| Ver el empleador, las sedes, los puestos y las divisiones | `organizacion:leer` | ✓ | ✓ | ✓ | ✓ | — |
+| Crear sedes, puestos y divisiones | `organizacion:crear` | ✓ | ✓ | — | — | — |
+| Editar el empleador, las sedes, los puestos y las divisiones | `organizacion:editar` | ✓ | ✓ | — | — | — |
+| Anular sedes, puestos y divisiones | `organizacion:anular` | ✓ | ✓ | — | — | — |
 | Consultar el catálogo de ubigeo | — (solo login) | ✓ | ✓ | ✓ | ✓ | ✓ |
 
 Sin token responde 401 (`"Token de acceso requerido"`). Sin el permiso responde 403, con un mensaje por permiso:
@@ -337,7 +342,7 @@ Content-Type: application/json
 
 **404**: no existe o ya estaba anulada. **422**: el id no es un UUID.
 
-La anulación no se puede deshacer desde la API: ver [Recuperar una sede o un puesto anulados](#recuperar-una-sede-o-un-puesto-anulados).
+La anulación no se puede deshacer desde la API: ver [Recuperar registros anulados](#recuperar-registros-anulados).
 
 ### Auditoría de sedes
 
@@ -489,7 +494,7 @@ Authorization: Bearer <accessToken>
 
 ## Puestos (US-035)
 
-Catálogo de cargos (`CAJERO`, `ANFITRION(A)`, `SUPERVISOR DE PLAYA`…): una fila por cargo, no por colaborador. El puesto decide quién entra en la póliza SCTR, y cada contrato apunta a uno (desde TASK-09, también cada colaborador).
+Catálogo de cargos (`CAJERO`, `ANFITRION(A)`, `SUPERVISOR DE PLAYA`…): una fila por cargo, no por colaborador. El puesto decide quién entra en la póliza SCTR, y cada contrato apunta a uno (desde TASK-09, también cada colaborador). Desde US-034, un puesto puede pertenecer a una división.
 
 ### Reglas
 
@@ -498,7 +503,8 @@ Catálogo de cargos (`CAJERO`, `ANFITRION(A)`, `SUPERVISOR DE PLAYA`…): una fi
 - **Los sueldos viajan como texto con 2 decimales** (`"1500.00"`) para no perder precisión. Se pueden enviar como número (`1500.5`) o como texto (`"1500.50"`). El mínimo no puede superar al máximo; en un `PATCH` con un solo monto, se compara contra el que ya estaba guardado.
 - **`sctrRiskLevel` y `requiresSctr` son independientes.** Si `requiresSctr` es `false`, los reportes ignoran el nivel de riesgo.
 - **Anular es un soft delete**, y responde 409 si el puesto está en uso: algún contrato lo usa, en cualquier estado, o está asignado a algún colaborador vigente o cesado (TASK-09). Los colaboradores anulados no cuentan.
-- **No se aceptan** `code` (lo genera el servidor), `divisionId` (llega con US-034) ni `isActive` (activar y desactivar es US-038): enviarlos responde 422.
+- **La división es opcional (US-034).** Se envía `divisionId` y la respuesta trae `division` con id y nombre, sin el id suelto. Se valida como la asignación del colaborador de TASK-09: una división anulada cuenta como inexistente y una inactiva responde 422, y en un `PATCH` solo se valida si cambia. El id se guarda en minúsculas. Ver [División del puesto](#división-del-puesto-us-034).
+- **No se aceptan** `code` (lo genera el servidor) ni `isActive` (activar y desactivar es US-038): enviarlos responde 422.
 - **El seed solo crea**: volver a correrlo no pisa lo que se editó por la API.
 
 > **Limitación hasta US-019.** El Excel heredado de SCTR (`POST /api/excel/download-sctr`) todavía lee el nivel de riesgo de la constante `SCTR_RISK_LEVELS` del código, no de esta tabla. Editar el riesgo por la API no cambia ese reporte hasta que US-019 lo genere desde la base.
@@ -512,6 +518,8 @@ Catálogo de cargos (`CAJERO`, `ANFITRION(A)`, `SUPERVISOR DE PLAYA`…): una fi
 | `requiresSctr` | boolean | Por defecto `false` |
 | `minSalary`, `maxSalary` | string \| null | Opcionales. Hasta 10 enteros y 2 decimales, sin signo. Entran como número o texto y salen como texto con 2 decimales |
 | `sunatOccupationCode` | string \| null | Opcional. Código de ocupación SUNAT (T-Registro), 6 dígitos |
+| `divisionId` | string \| null | Solo entrada, opcional (US-034). UUID de una división que exista y esté activa |
+| `division` | `{ id, name }` \| null | Solo respuesta (US-034): la división del puesto |
 | `code` | string | Solo respuesta: lo genera el servidor |
 | `id`, `createdAt`, `updatedAt` | string | Solo respuesta |
 
@@ -524,6 +532,7 @@ Catálogo de cargos (`CAJERO`, `ANFITRION(A)`, `SUPERVISOR DE PLAYA`…): una fi
 | `search` | — | Al menos 2 caracteres. Busca en el nombre, sin distinguir mayúsculas; `%` y `_` se buscan como texto |
 | `sctrRiskLevel` | — | `BAJO` o `ALTO` |
 | `requiresSctr` | — | `true` o `false` |
+| `divisionId` | — | UUID: solo los puestos de esa división (US-034) |
 
 Ordena por nombre y no muestra los anulados. Los 95 puestos del seed caben en una página con `limit=100`; para un select en el formulario del colaborador conviene un autocompletado con `search`.
 
@@ -548,6 +557,7 @@ Authorization: Bearer <accessToken>
       "minSalary": null,
       "maxSalary": null,
       "sunatOccupationCode": null,
+      "division": null,
       "createdAt": "2026-11-24T04:37:38.255Z",
       "updatedAt": "2026-11-30T17:30:38.866Z"
     },
@@ -560,6 +570,7 @@ Authorization: Bearer <accessToken>
       "minSalary": null,
       "maxSalary": null,
       "sunatOccupationCode": null,
+      "division": null,
       "createdAt": "2026-11-24T04:37:38.249Z",
       "updatedAt": "2026-11-30T17:30:38.852Z"
     }
@@ -570,7 +581,7 @@ Authorization: Bearer <accessToken>
 
 Las 20 variantes de `ANFITRION` vienen del Excel heredado; unificarlas es US-036 (opcional).
 
-**422**: `limit` mayor que 100, `search` de 1 carácter, un `sctrRiskLevel` o `requiresSctr` inválido, o un parámetro que no existe.
+**422**: `limit` mayor que 100, `search` de 1 carácter, un `sctrRiskLevel` o `requiresSctr` inválido, un `divisionId` que no es un UUID, o un parámetro que no existe.
 
 ### `GET /api/organization/positions/:id`
 
@@ -622,6 +633,7 @@ Solo `name` es obligatorio.
     "minSalary": "1130.00",
     "maxSalary": "1800.50",
     "sunatOccupationCode": "913201",
+    "division": null,
     "createdAt": "2026-12-04T14:37:28.157Z",
     "updatedAt": "2026-12-04T14:37:28.157Z"
   }
@@ -652,7 +664,7 @@ Si el nombre es de un puesto anulado:
 }
 ```
 
-Un campo que no se acepta (`code`, `divisionId`, `isActive`) responde `{ "field": "body", "message": "Unrecognized key: \"code\"" }`.
+Un campo que no se acepta (`code`, `isActive`) responde `{ "field": "body", "message": "Unrecognized key: \"code\"" }`.
 
 **422 del rango de sueldos**: lo valida la entidad, con el formato de error de la aplicación.
 
@@ -662,7 +674,7 @@ Un campo que no se acepta (`code`, `divisionId`, `isActive`) responde `{ "field"
 
 ### `PATCH /api/organization/positions/:id`
 
-Envía solo los campos que cambian. `null` borra `minSalary`, `maxSalary` o `sunatOccupationCode`; `name`, `sctrRiskLevel` y `requiresSctr` no aceptan `null`. Renombrar no cambia el código.
+Envía solo los campos que cambian. `null` borra `minSalary`, `maxSalary`, `sunatOccupationCode` o `divisionId`; `name`, `sctrRiskLevel` y `requiresSctr` no aceptan `null`. Renombrar no cambia el código.
 
 ```http
 PATCH /api/organization/positions/f6aa4e11-36a2-4225-9be7-1be179fbc71d
@@ -700,7 +712,52 @@ Un cuerpo vacío responde `{ "field": "body", "message": "Debe enviar al menos u
 
 **404**: no existe o ya estaba anulado. **422**: el id no es un UUID.
 
-La anulación no se puede deshacer desde la API: ver [Recuperar una sede o un puesto anulados](#recuperar-una-sede-o-un-puesto-anulados).
+La anulación no se puede deshacer desde la API: ver [Recuperar registros anulados](#recuperar-registros-anulados).
+
+### División del puesto (US-034)
+
+```http
+POST /api/organization/positions
+Authorization: Bearer <accessToken>
+Content-Type: application/json
+
+{ "name": "cajero de valet", "divisionId": "4e6d79c9-b93c-4716-aab1-54b79015cf7d" }
+```
+
+**201**
+
+```json
+{
+  "success": true,
+  "message": "Se registró el puesto",
+  "data": {
+    "id": "96ddf3ae-4517-49e8-bdac-ac4feacfe6ce",
+    "code": "CAJERO_DE_VALET_60e9",
+    "name": "CAJERO DE VALET",
+    "sctrRiskLevel": "BAJO",
+    "requiresSctr": false,
+    "minSalary": null,
+    "maxSalary": null,
+    "sunatOccupationCode": null,
+    "division": { "id": "4e6d79c9-b93c-4716-aab1-54b79015cf7d", "name": "Valet Parking" },
+    "createdAt": "2026-12-13T02:48:51.764Z",
+    "updatedAt": "2026-12-13T02:48:51.764Z"
+  }
+}
+```
+
+| Caso | Respuesta |
+| --- | --- |
+| La división no existe o está anulada | 422 `La división 4e6d79c9-b93c-4716-aab1-54b79015cf7d no existe` |
+| La división está inactiva (`is_active = false`) | 422 `La división <id> está inactiva` |
+| `divisionId` no es un UUID | 422 del schema: `{ "field": "divisionId", "message": "Debe ser un UUID" }` |
+| `PATCH` con `{ "divisionId": null }` | 200: el puesto queda sin división, sin validar nada |
+| `PATCH` con la misma división en mayúsculas | 200 sin escribir ni auditar |
+| `PATCH` de otro campo cuando la división actual se desactivó | 200: la división actual no se vuelve a validar |
+
+`GET /api/organization/positions?divisionId=<id>` devuelve solo los puestos de esa división, y cada puesto trae su `division` con el nombre. Mientras una división tenga puestos no anulados, no se puede anular (ver [Divisiones](#divisiones-us-034)).
+
+La auditoría guarda la división por id: `{ "divisionId": "<anterior>" }` → `{ "divisionId": "<nueva>" }`.
 
 ### Auditoría de puestos
 
@@ -716,23 +773,271 @@ Un `PATCH` sin cambios, un 409 o un 422 no escriben auditoría.
 
 ---
 
-## Recuperar una sede o un puesto anulados
+## Divisiones (US-034)
+
+Las áreas de la empresa (`ESTACIONAMIENTOS`, `VALET`, `ADM`…), cada una con un jefe opcional. Los colaboradores (TASK-09), los puestos y los contratos apuntan a una división. El alcance del jefe sobre su división es US-008b.
+
+### Reglas
+
+- **El código es único en toda la tabla**, también contra las divisiones anuladas. Se guarda sin espacios a los lados y en mayúsculas, con letras, dígitos y guiones, hasta 20 caracteres: `" valet "` se guarda como `VALET`. Se puede cambiar con `PATCH`.
+- **El nombre no es único**: lo que identifica a la división es el código. En un select conviene mostrar `código · nombre`.
+- **El jefe es opcional** y es un colaborador:
+  - tiene que existir y no estar anulado; si no, 422 `El colaborador <id> no existe`;
+  - tiene que estar `ACTIVO`; si está `CESADO`, `SUSPENDIDO`, `VACACIONES` o `SUBSIDIADO`, 422 `El jefe debe ser un colaborador ACTIVO`;
+  - **solo se valida cuando cambia**: un jefe que después deja de estar `ACTIVO` no impide editar el nombre de la división;
+  - no tiene que pertenecer a la división que dirige, y una persona puede dirigir varias;
+  - el id se guarda en minúsculas: el mismo id en mayúsculas no cuenta como cambio.
+- **La respuesta trae al jefe con su nombre**: `manager` con `id` y `fullName`, o `null`. No repite `managerEmployeeId`, que solo se usa para enviar.
+- **Anular es un soft delete**, y responde 409 si la división está en uso: algún contrato la usa (en cualquier estado), algún colaborador vigente o cesado la tiene asignada, o algún puesto no anulado pertenece a ella. Los colaboradores y puestos anulados no cuentan. Una división con jefe y sin uso sí se anula.
+- **No se puede anular a un colaborador que es jefe** de una división vigente: `DELETE /api/employees/:id` responde 409 (ver `docs/api/employees.md`). Primero hay que cambiar o quitar el jefe.
+- **El jefe cesado:** cuando exista el cese (US-022), la división quedará sin jefe automáticamente, con su fila de auditoría.
+- **No se acepta** `isActive` (activar y desactivar es US-038): enviarlo responde 422.
+- **El seed solo crea** `ESTACIONAMIENTOS`: volver a correrlo no pisa lo que se editó por la API.
+
+### Campos de la división
+
+| Campo | Tipo | Reglas |
+| --- | --- | --- |
+| `code` | string | Obligatorio. Letras, dígitos y guiones, hasta 20 caracteres. Se guarda en mayúsculas |
+| `name` | string | Obligatorio, máximo 200 caracteres |
+| `managerEmployeeId` | string \| null | Solo entrada, opcional. UUID de un colaborador `ACTIVO`. `null` quita al jefe |
+| `manager` | `{ id, fullName }` \| null | Solo respuesta: el jefe con su nombre completo |
+| `id`, `createdAt`, `updatedAt` | string | Solo respuesta |
+
+### `GET /api/organization/divisions`
+
+| Parámetro | Por defecto | Reglas |
+| --- | --- | --- |
+| `page` | 1 | Entero ≥ 1 |
+| `limit` | 20 | Entero de 1 a 100 |
+| `search` | — | Al menos 2 caracteres. Busca en el código y el nombre, sin distinguir mayúsculas; `%` y `_` se buscan como texto |
+
+Ordena por código y no muestra las anuladas. Para el select de división en la ficha del colaborador alcanza con `limit=100`.
+
+```http
+GET /api/organization/divisions?limit=3
+Authorization: Bearer <accessToken>
+```
+
+**200**
+
+```json
+{
+  "success": true,
+  "message": "Success",
+  "data": [
+    {
+      "id": "f665e955-1ab2-41d3-a5a3-d022355ba770",
+      "code": "ADM",
+      "name": "Administración",
+      "manager": null,
+      "createdAt": "2026-12-13T02:48:36.148Z",
+      "updatedAt": "2026-12-13T02:48:36.148Z"
+    },
+    {
+      "id": "9da60981-72b4-46ad-9868-a9b33d4e2f21",
+      "code": "ESTACIONAMIENTOS",
+      "name": "Estacionamientos",
+      "manager": null,
+      "createdAt": "2026-12-13T02:48:05.669Z",
+      "updatedAt": "2026-12-13T02:48:05.669Z"
+    },
+    {
+      "id": "4e6d79c9-b93c-4716-aab1-54b79015cf7d",
+      "code": "VALET",
+      "name": "Valet",
+      "manager": { "id": "8d69a270-5750-44fc-ac4f-1dc865addea3", "fullName": "CARLOS ALBERTO RAMIREZ TORRES" },
+      "createdAt": "2026-12-13T02:48:36.104Z",
+      "updatedAt": "2026-12-13T02:48:36.104Z"
+    }
+  ],
+  "pagination": { "page": 1, "limit": 3, "total": 3, "totalPages": 1 }
+}
+```
+
+Los nombres de los jefes de toda la página se leen con una sola consulta.
+
+**422**: `limit` mayor que 100, `page` o `limit` con decimales, `search` de 1 carácter, o un parámetro que no existe.
+
+### `GET /api/organization/divisions/:id`
+
+**200**: la división, con la misma forma que cada elemento del listado.
+
+**404**: no existe o está anulada.
+
+```json
+{ "success": false, "message": "No se encontró una división con el id 00000000-0000-4000-8000-000000000000", "code": "NOT_FOUND" }
+```
+
+**422**: el id no es un UUID.
+
+```json
+{ "message": "Validation errors", "errors": [{ "field": "id", "message": "El id debe ser un UUID" }] }
+```
+
+### `POST /api/organization/divisions`
+
+```http
+POST /api/organization/divisions
+Authorization: Bearer <accessToken>
+Content-Type: application/json
+
+{ "code": " valet ", "name": "  Valet  ", "managerEmployeeId": "8D69A270-5750-44FC-AC4F-1DC865ADDEA3" }
+```
+
+`code` y `name` son obligatorios.
+
+**201**
+
+```json
+{
+  "success": true,
+  "message": "Se registró la división",
+  "data": {
+    "id": "4e6d79c9-b93c-4716-aab1-54b79015cf7d",
+    "code": "VALET",
+    "name": "Valet",
+    "manager": { "id": "8d69a270-5750-44fc-ac4f-1dc865addea3", "fullName": "CARLOS ALBERTO RAMIREZ TORRES" },
+    "createdAt": "2026-12-13T02:48:36.104Z",
+    "updatedAt": "2026-12-13T02:48:36.104Z"
+  }
+}
+```
+
+**409**: el código ya existe, aunque llegue en minúsculas.
+
+```json
+{ "success": false, "message": "Ya existe una división con el código VALET", "code": "CONFLICT" }
+```
+
+Si el código es de una división anulada:
+
+```json
+{ "success": false, "message": "El código VALET pertenece a una división anulada: usa otro código", "code": "CONFLICT" }
+```
+
+**422 del jefe**: lo valida el caso de uso, con el formato de error de la aplicación.
+
+```json
+{ "success": false, "message": "El colaborador 00000000-0000-4000-8000-000000000000 no existe", "code": "VALIDATION_ERROR" }
+```
+
+```json
+{ "success": false, "message": "El jefe debe ser un colaborador ACTIVO", "code": "VALIDATION_ERROR" }
+```
+
+**422 del schema**: cada campo con su mensaje.
+
+```json
+{
+  "message": "Validation errors",
+  "errors": [
+    { "field": "code", "message": "Solo letras, dígitos y guiones" },
+    { "field": "name", "message": "Es obligatorio" },
+    { "field": "managerEmployeeId", "message": "Debe ser un UUID" },
+    { "field": "body", "message": "Unrecognized key: \"isActive\"" }
+  ]
+}
+```
+
+### `PATCH /api/organization/divisions/:id`
+
+Envía solo los campos que cambian. `null` en `managerEmployeeId` quita al jefe; `code` y `name` no aceptan `null`.
+
+```http
+PATCH /api/organization/divisions/4e6d79c9-b93c-4716-aab1-54b79015cf7d
+Authorization: Bearer <accessToken>
+Content-Type: application/json
+
+{ "name": "Valet Parking", "managerEmployeeId": null }
+```
+
+**200**
+
+```json
+{
+  "success": true,
+  "message": "Se actualizó la división",
+  "data": {
+    "id": "4e6d79c9-b93c-4716-aab1-54b79015cf7d",
+    "code": "VALET",
+    "name": "Valet Parking",
+    "manager": null,
+    "createdAt": "2026-12-13T02:48:36.104Z",
+    "updatedAt": "2026-12-13T02:48:41.200Z"
+  }
+}
+```
+
+Si nada cambió (por ejemplo, el mismo código en minúsculas o el mismo jefe en mayúsculas), responde 200 sin escribir ni auditar: `updatedAt` no cambia.
+
+**409**: el código nuevo es de otra división, vigente o anulada.
+
+```json
+{ "success": false, "message": "Ya existe una división con el código ADM", "code": "CONFLICT" }
+```
+
+**422**: el jefe nuevo no existe, está anulado o no está `ACTIVO`. Un cuerpo vacío responde `{ "field": "body", "message": "Debe enviar al menos un campo" }`. **404**: no existe o está anulada.
+
+### `DELETE /api/organization/divisions/:id`
+
+**200**
+
+```json
+{ "success": true, "message": "División anulada" }
+```
+
+**409**: algún contrato la usa, o la tiene asignada un colaborador vigente o cesado, o le pertenece un puesto no anulado.
+
+```json
+{ "success": false, "message": "La división tiene contratos, colaboradores o puestos asociados: no se puede anular", "code": "CONFLICT" }
+```
+
+**404**: no existe o ya estaba anulada. **422**: el id no es un UUID.
+
+Después de anularla, el código sigue ocupado (409 al reutilizarlo) y la división no se puede asignar a un colaborador ni a un puesto (422 `La división <id> no existe`). La anulación no se puede deshacer desde la API: ver [Recuperar registros anulados](#recuperar-registros-anulados).
+
+### Auditoría de divisiones
+
+Cada alta, edición y anulación escribe una fila en `audit_logs` en la misma transacción, con `entity_type = divisions` y `entity_id` igual al id de la división:
+
+| Operación | `action` | `old_values` → `new_values` |
+| --- | --- | --- |
+| `POST` | `CREATE` | `null` → los campos que tienen valor |
+| `PATCH` | `UPDATE` | Solo los campos que cambiaron, antes y después |
+| `DELETE` | `DELETE` | `{ "deletedAt": null }` → `{ "deletedAt": "<fecha>" }` |
+
+El jefe se guarda por id, no por nombre. Quitarlo deja:
+
+```json
+{
+  "action": "UPDATE",
+  "oldValues": { "name": "Valet", "managerEmployeeId": "8d69a270-5750-44fc-ac4f-1dc865addea3" },
+  "newValues": { "name": "Valet Parking", "managerEmployeeId": null }
+}
+```
+
+Un `PATCH` sin cambios, un 409 o un 422 no escriben auditoría.
+
+---
+
+## Recuperar registros anulados
 
 La API no tiene una ruta para deshacer una anulación. Queda anotada como US-090 en la bolsa de opcionales (`docs/scrum/07-sprints-etapas-3-6.md` §6.2), y entra si las anulaciones por error pasan seguido o RR. HH. la pide. Mientras tanto:
 
 - **El front pide confirmación antes de anular**, con un mensaje como *«Esta acción no se puede deshacer desde la aplicación»*.
-- **Si se anuló por error**, alguien con acceso a la base la recupera con SQL. No hay choques: el código de una sede y el nombre de un puesto siguen ocupados mientras están anulados, así que nadie pudo tomarlos. La fila vuelve tal cual, con su id y su historial.
+- **Si se anuló por error**, alguien con acceso a la base la recupera con SQL. No hay choques: el código de una sede o de una división y el nombre de un puesto siguen ocupados mientras están anulados, así que nadie pudo tomarlos. La fila vuelve tal cual, con su id y su historial.
 
 1. Buscar el id, las más recientes primero. También está en la fila `DELETE` de `audit_logs`.
 
    ```sql
    SELECT id, code, name, deleted_at
-   FROM branches                          -- o positions
+   FROM branches                          -- o positions, o divisions
    WHERE deleted_at IS NOT NULL
    ORDER BY deleted_at DESC;
    ```
 
-2. Recuperarla y escribir su fila de auditoría en la misma transacción. Para un puesto, cambia `branches` por `positions` en las tres líneas marcadas con `-- ←`.
+2. Recuperarla y escribir su fila de auditoría en la misma transacción. Para un puesto o una división, cambia `branches` por `positions` o `divisions` en las tres líneas marcadas con `-- ←`.
 
    ```sql
    BEGIN;
@@ -756,7 +1061,7 @@ La API no tiene una ruta para deshacer una anulación. Queda anotada como US-090
    - `INSERT 0 1`: se recuperó.
    - `INSERT 0 0`: el id no existe o no estaba anulado; no cambió nada.
 
-La fila de auditoría queda con `action = UPDATE`, `actor_user_id` nulo (es una operación manual) y `{ "deletedAt": "<fecha>" }` → `{ "deletedAt": null }`. Después de recuperarla, la sede o el puesto vuelven a aparecer en el listado y en `GET /:id`.
+La fila de auditoría queda con `action = UPDATE`, `actor_user_id` nulo (es una operación manual) y `{ "deletedAt": "<fecha>" }` → `{ "deletedAt": null }`. Después de recuperarla, la sede, el puesto o la división vuelven a aparecer en el listado y en `GET /:id`. Una división recuperada conserva el jefe que tenía; si ese colaborador ya no está `ACTIVO`, conviene quitarlo con un `PATCH`.
 
 ---
 
@@ -765,7 +1070,7 @@ La fila de auditoría queda con `action = UPDATE`, `actor_user_id` nulo (es una 
 ```sql
 SELECT action, entity_type, entity_id, old_values, new_values, created_at
 FROM audit_logs
-WHERE entity_type IN ('employer', 'branches', 'positions')
+WHERE entity_type IN ('employer', 'branches', 'positions', 'divisions')
 ORDER BY created_at DESC
 LIMIT 10;
 ```
@@ -791,8 +1096,17 @@ Desde TASK-09, `index.ts` exporta además:
 | `organizationUnits.findUnits(kind, ids)` | Sedes, puestos o divisiones por id (`kind`: `branch`, `position` o `division`), con `name`, `isActive` y `annulled`. Devuelve también las inactivas y las anuladas: el consumidor decide qué acepta | `employees`, para validar la asignación y mostrar los nombres |
 | `ubigeoExists(id)` | Si un código de distrito existe en el catálogo | `employees`, para validar `ubigeoId` |
 | `buildOrganizationRouter({ employeeUsage })` | Arma el router de `/api/organization` | `src/app.ts` |
+| `organizationUnits.findDivisionsManagedBy(employeeId)` (US-034) | Las divisiones vigentes que dirige un colaborador, con `name`. Las anuladas no cuentan | `employees`, para no anular a un jefe; también lo usará US-008b para el alcance del jefe |
 
-**Sedes y puestos en uso.** Para saber si un colaborador usa una sede o un puesto, `organization` no lee la tabla `employees`, que es de otro módulo: declara sus puertos `IBranchEmployeesReader` e `IPositionEmployeesReader`, y `src/app.ts` le inyecta `employeeAssignments`, que exporta `employees`. Por eso el router es una fábrica y no una constante. `organization` nunca importa `employees`; la dependencia va solo de `employees` a `organization`, sin ciclo.
+**Lo que `organization` lee de los colaboradores.** `organization` no lee la tabla `employees`, que es de otro módulo: declara sus puertos y `src/app.ts` le inyecta `employeeAssignments`, que exporta `employees`. Por eso el router es una fábrica y no una constante. `organization` nunca importa `employees`; la dependencia va solo de `employees` a `organization`, sin ciclo.
+
+| Puerto de `organization` | Métodos | Para qué |
+| --- | --- | --- |
+| `IBranchEmployeesReader` (TASK-09) | `hasEmployeesInBranch(id)` | Sede en uso |
+| `IPositionEmployeesReader` (TASK-09) | `hasEmployeesInPosition(id)` | Puesto en uso |
+| `IDivisionEmployeesReader` (US-034) | `findEmployees(ids)`, `hasEmployeesInDivision(id)` | Validar y nombrar al jefe; división en uso |
+
+Los puestos leen las divisiones con su propio puerto, `IPositionDivisionReader`, que cumple `PrismaDivisionRepository`. Las dos tablas son del mismo módulo, así que se conectan dentro de `organization/index.ts`.
 
 ## Pruebas
 
@@ -800,7 +1114,8 @@ Desde TASK-09, `index.ts` exporta además:
   - `src/modules/organization/employer/**/*.test.ts`: el dígito verificador del RUC, la entidad y los dos casos de uso.
   - `src/modules/organization/branches/**/*.test.ts`: la entidad y los cinco casos de uso, con los fakes de `tests/helpers/branch-fakes.ts`. La anulación prueba los contratos, los colaboradores (TASK-09) y que con contratos ya no consulta los colaboradores.
   - `src/modules/organization/ubigeo/**/*.test.ts`: el orden en español y los tres casos de uso, incluidos los dos 404.
-  - `src/modules/organization/positions/**/*.test.ts`: la entidad (normalización del nombre, código igual al del seed, sueldos y rango en un `PATCH` parcial) y los cinco casos de uso, con los fakes de `tests/helpers/position-fakes.ts`. La anulación prueba los contratos, los colaboradores (TASK-09) y que con contratos ya no consulta los colaboradores.
+  - `src/modules/organization/positions/**/*.test.ts`: la entidad (normalización del nombre, código igual al del seed, sueldos y rango en un `PATCH` parcial, la división en minúsculas) y los cinco casos de uso, con los fakes de `tests/helpers/position-fakes.ts`. La anulación prueba los contratos, los colaboradores (TASK-09) y que con contratos ya no consulta los colaboradores. La división (US-034): los tres 422, que solo se valida si cambia y una sola consulta para nombrar las de una página.
+  - `src/modules/organization/divisions/**/*.test.ts` (US-034): la entidad (normalización, invariantes, `withPatch`), los cinco casos de uso con los fakes de `tests/helpers/division-fakes.ts` (el jefe solo se valida si cambia, una sola consulta para los jefes de una página, la anulación sin consultar colaboradores si ya está en uso) y el repositorio, que relanza cualquier error que no sea P2025.
 - **e2e**:
   - `tests/e2e/employer-table.e2e.test.ts`: la base rechaza una segunda fila de empleador.
   - `tests/e2e/organization.e2e.test.ts`: permisos, 422, auditoría y `PUT` sin cambios del empleador.
@@ -810,9 +1125,13 @@ Desde TASK-09, `index.ts` exporta además:
   - `tests/e2e/positions-table.e2e.test.ts`: la base rechaza un código SUNAT inválido, un sueldo negativo y un mínimo mayor que el máximo.
   - `tests/e2e/organization-positions.e2e.test.ts`: la matriz de permisos, alta (sueldos como número o texto), los 409 por nombre vigente o anulado, los 422, filtros y paginación, `PATCH` parcial con el rango de sueldos, y la anulación con contrato, todo con su fila de auditoría.
   - `tests/e2e/organization-in-use-employees.e2e.test.ts` (TASK-09): una sede o un puesto con un colaborador vigente o cesado responde 409, y con uno anulado se anula.
+  - `tests/e2e/organization-divisions.e2e.test.ts` (US-034): la matriz de permisos, alta con y sin jefe, los 409 por código vigente o anulado, los 422 del jefe (inexistente, anulado, cesado, de vacaciones) y del schema, listado y detalle con el nombre del jefe, y la edición (cambiar y quitar el jefe, sin cambios no escribe, un jefe que dejó de estar `ACTIVO` no bloquea).
+  - `tests/e2e/organization-divisions-in-use.e2e.test.ts` (US-034): la anulación con su auditoría, los 409 por contrato, colaborador vigente o cesado y puesto, lo que no bloquea, y el 409 al anular a un colaborador que es jefe.
+  - `tests/e2e/organization-positions-division.e2e.test.ts` (US-034): puestos con división (alta, 422, edición, filtro, detalle) y la división con un puesto que no se puede anular.
 - **Postman** (`docs/postman/Kontrak-API.postman_collection.json`): ejecuta antes la carpeta `1. Auth`.
   - `9. Organización · empleador (US-031)`: el primer request guarda los datos y el último los restaura.
   - `10. Organización · sedes (US-033)`: crea sedes con códigos únicos por corrida y al final las anula.
   - `11. Organización · ubigeo (US-029)`: solo lectura; recorre la cascada Lima → Lima → distritos con el usuario EMPLOYEE.
   - `12. Organización · puestos (US-035)`: crea puestos con nombres únicos por corrida y al final los anula.
   - `13. Colaboradores · asignación (TASK-09)`: crea sedes, puestos y colaboradores asignados, prueba los 409 por sedes y puestos en uso, y al final lo anula todo.
+  - `14. Organización · divisiones (US-034)`: crea dos colaboradores y dos divisiones con códigos únicos por corrida, prueba el jefe, los 403, 409 y 422, un puesto con división, la anulación bloqueada por ese puesto y el 409 al anular a un jefe, y al final lo anula todo.
