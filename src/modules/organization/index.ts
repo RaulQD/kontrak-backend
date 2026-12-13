@@ -121,10 +121,18 @@ export const buildOrganizationRouter = ({
   // Puestos (US-035)
   const positionRouter = PositionRouter(
     new PositionController(
-      new ListPositionsUseCase(positionRepository),
-      new GetPositionUseCase(positionRepository),
-      new CreatePositionUseCase(positionRepository, currentAuditContext),
-      new UpdatePositionUseCase(positionRepository, currentAuditContext),
+      new ListPositionsUseCase(positionRepository, divisionRepository),
+      new GetPositionUseCase(positionRepository, divisionRepository),
+      new CreatePositionUseCase(
+        positionRepository,
+        divisionRepository,
+        currentAuditContext,
+      ),
+      new UpdatePositionUseCase(
+        positionRepository,
+        divisionRepository,
+        currentAuditContext,
+      ),
       new DeletePositionUseCase(
         positionRepository,
         employeeUsage,

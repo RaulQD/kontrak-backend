@@ -4,14 +4,18 @@ import { Position } from '../../domain/entities/position.entity';
 import {
   DuplicatePositionNameError,
   InvalidPositionDataError,
+  PositionDivisionInactiveError,
+  PositionDivisionNotFoundError,
 } from '../../domain/errors/position-error';
 import { positionCode } from '../../domain/position-code';
 import {
   CONTEXT,
   CREATED_AT,
+  DIVISION_ID,
   OTHER_ID,
   POSITION_ID,
   SAVED_AT,
+  divisionRef,
   makeFakes,
 } from '../../../../../../tests/helpers/position-fakes';
 import { CreatePositionUseCase } from './create-position.use-case';
@@ -19,6 +23,7 @@ import { CreatePositionUseCase } from './create-position.use-case';
 const makeUseCase = (fakes: ReturnType<typeof makeFakes>) =>
   new CreatePositionUseCase(
     fakes.asRepository,
+    fakes.asDivisionReader,
     () => CONTEXT,
     () => POSITION_ID,
     () => CREATED_AT,
@@ -50,9 +55,12 @@ describe('CreatePositionUseCase', () => {
       minSalary: '1500.00',
       maxSalary: null,
       sunatOccupationCode: null,
+      division: null,
       createdAt: CREATED_AT.toISOString(),
       updatedAt: SAVED_AT.toISOString(),
     });
+    // Sin división, no consulta las divisiones.
+    expect(fakes.divisionReader.findRefs).not.toHaveBeenCalled();
     expect(fakes.repository.findNameOwner).toHaveBeenCalledWith(
       'SUPERVISOR DE PLAYA',
     );
@@ -95,5 +103,48 @@ describe('CreatePositionUseCase', () => {
       }),
     ).rejects.toThrow(InvalidPositionDataError);
     expect(fakes.repository.findNameOwner).not.toHaveBeenCalled();
+  });
+
+  describe('división (US-034, D12)', () => {
+    it('con una división activa: la guarda, la audita por id y la devuelve con su nombre', async () => {
+      const fakes = makeFakes();
+
+      const result = await makeUseCase(fakes).execute({
+        ...base,
+        divisionId: DIVISION_ID.toUpperCase(),
+      });
+
+      expect(result.division).toEqual({
+        id: DIVISION_ID,
+        name: 'Estacionamientos',
+      });
+      expect(result).not.toHaveProperty('divisionId');
+      expect(fakes.repository.create).toHaveBeenCalledWith(
+        expect.any(Position),
+        expect.objectContaining({
+          newValues: expect.objectContaining({ divisionId: DIVISION_ID }),
+        }),
+      );
+    });
+
+    it.each([
+      ['no existe', [], PositionDivisionNotFoundError],
+      [
+        'está anulada',
+        [divisionRef(DIVISION_ID, 'X', { annulled: true })],
+        PositionDivisionNotFoundError,
+      ],
+      [
+        'está inactiva',
+        [divisionRef(DIVISION_ID, 'X', { isActive: false })],
+        PositionDivisionInactiveError,
+      ],
+    ])('422 si la división %s', async (_caso, divisions, error) => {
+      const fakes = makeFakes({ divisions });
+      await expect(
+        makeUseCase(fakes).execute({ ...base, divisionId: DIVISION_ID }),
+      ).rejects.toThrow(error);
+      expect(fakes.repository.create).not.toHaveBeenCalled();
+    });
   });
 });

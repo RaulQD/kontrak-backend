@@ -13,6 +13,7 @@ const props = (over: Partial<PositionProps> = {}): PositionProps => ({
   minSalary: '1130.00',
   maxSalary: '1500.00',
   sunatOccupationCode: '913201',
+  divisionId: null,
   ...over,
 });
 
@@ -110,6 +111,33 @@ describe('Position', () => {
     it('no modifica el puesto original', () => {
       original.withPatch({ name: 'OTRO' });
       expect(original.name).toBe('ANFITRION(A)');
+    });
+  });
+
+  describe('división (US-034, D12)', () => {
+    // Con letras a propósito: un id solo de dígitos no cambia con toLowerCase().
+    const DIVISION = 'c1d2e3f4-a5b6-4c7d-ae9f-2a3b4c5d6e7f';
+
+    it('guarda el id en minúsculas, también al aplicar un PATCH', () => {
+      const position = create({ divisionId: ` ${DIVISION.toUpperCase()} ` });
+      expect(position.divisionId).toBe(DIVISION);
+      expect(
+        create().withPatch({ divisionId: DIVISION.toUpperCase() }).divisionId,
+      ).toBe(DIVISION);
+    });
+
+    it('rechaza una división que no es un UUID', () => {
+      expect(() => create({ divisionId: 'valet' })).toThrow(
+        InvalidPositionDataError,
+      );
+    });
+
+    it('null la quita y undefined la conserva', () => {
+      const position = create({ divisionId: DIVISION });
+      expect(position.withPatch({ divisionId: null }).divisionId).toBeNull();
+      expect(position.withPatch({ divisionId: undefined }).divisionId).toBe(
+        DIVISION,
+      );
     });
   });
 });

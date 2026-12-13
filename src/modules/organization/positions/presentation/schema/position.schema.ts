@@ -44,6 +44,9 @@ const sunatOccupationCode = z
   .nullable()
   .optional();
 
+/** División del puesto (D12). null la quita. */
+const divisionId = z.uuid('Debe ser un UUID').nullable().optional();
+
 export const listPositionsSchema = z.object({
   query: z.strictObject({
     page: z.coerce.number().int().min(1).default(1),
@@ -58,6 +61,7 @@ export const listPositionsSchema = z.object({
       .enum(['true', 'false'], { error: 'Debe ser true o false' })
       .transform((value) => value === 'true')
       .optional(),
+    divisionId: z.uuid('Debe ser un UUID').optional(),
   }),
 });
 export const positionIdSchema = z.object({
@@ -72,6 +76,7 @@ export const createPositionSchema = z.object({
     minSalary: salary,
     maxSalary: salary,
     sunatOccupationCode,
+    divisionId,
   }),
 });
 
@@ -87,6 +92,7 @@ export const updatePositionSchema = z.object({
       minSalary: salary,
       maxSalary: salary,
       sunatOccupationCode,
+      divisionId,
     })
     .refine((body) => Object.keys(body).length > 0, {
       message: 'Debe enviar al menos un campo',

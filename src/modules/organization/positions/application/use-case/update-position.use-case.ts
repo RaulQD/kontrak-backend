@@ -14,11 +14,16 @@ import {
   toPositionOutput,
   UpdatePositionInput,
 } from '../dto/position.dto';
-import { IPositionRepository } from '../port/position.port';
+import { assertDivisionAssignable, loadDivisionNames } from '../division';
+import {
+  IPositionDivisionReader,
+  IPositionRepository,
+} from '../port/position.port';
 
 export class UpdatePositionUseCase {
   constructor(
     private readonly positionRepository: IPositionRepository,
+    private readonly divisionReader: IPositionDivisionReader,
     private readonly auditContext: AuditContextProvider,
   ) {}
   async execute(
@@ -30,7 +35,12 @@ export class UpdatePositionUseCase {
 
     const next = currentPosition.withPatch(input);
     const diff = diffAuditValues(currentPosition.toProps(), next.toProps());
-    if (!diff) return toPositionOutput(currentPosition);
+    if (!diff) {
+      return toPositionOutput(
+        currentPosition,
+        await loadDivisionNames(this.divisionReader, [currentPosition]),
+      );
+    }
 
     if (next.name !== currentPosition.name) {
       const owner = await this.positionRepository.findNameOwner(next.name);
@@ -38,11 +48,20 @@ export class UpdatePositionUseCase {
         throw new DuplicatePositionNameError(next.name, owner.annulled);
       }
     }
+    if (
+      next.divisionId !== null &&
+      next.divisionId !== currentPosition.divisionId
+    ) {
+      await assertDivisionAssignable(this.divisionReader, next.divisionId);
+    }
     const saved = await this.positionRepository.update(
       next,
       this.auditEntry(id, diff),
     );
-    return toPositionOutput(saved);
+    return toPositionOutput(
+      saved,
+      await loadDivisionNames(this.divisionReader, [saved]),
+    );
   }
   private auditEntry(
     id: string,

@@ -7,7 +7,8 @@ export type SctrRiskLevel = (typeof RISK_LEVELS)[number];
 export const SUNAT_OCCUPATION_CODE_PATTERN = /^\d{6}$/;
 
 export const SALARY_PATTERN = /^\d{1,10}(\.\d{1,2})?$/;
-
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /**
  * D1: sin espacios a los lados, uno solo entre palabras y en mayúsculas.
  * Es como busca el Excel heredado (toUpperCase().trim()), así "cajero" y
@@ -41,6 +42,7 @@ export type PositionProps = {
   minSalary: string | null;
   maxSalary: string | null;
   sunatOccupationCode: string | null;
+  divisionId: string | null;
 };
 
 /**
@@ -66,6 +68,7 @@ export class Position {
   readonly minSalary: string | null;
   readonly maxSalary: string | null;
   readonly sunatOccupationCode: string | null;
+  readonly divisionId: string | null;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 
@@ -81,6 +84,8 @@ export class Position {
       state.sunatOccupationCode === null
         ? null
         : state.sunatOccupationCode.trim();
+    this.divisionId =
+      state.divisionId === null ? null : state.divisionId.trim().toLowerCase();
     this.createdAt = state.createdAt;
     this.updatedAt = state.updatedAt;
     this.validate();
@@ -126,6 +131,7 @@ export class Position {
       minSalary: this.minSalary,
       maxSalary: this.maxSalary,
       sunatOccupationCode: this.sunatOccupationCode,
+      divisionId: this.divisionId,
     };
   }
 
@@ -166,6 +172,9 @@ export class Position {
       throw new InvalidPositionDataError(
         'El código de ocupación SUNAT debe tener 6 dígitos',
       );
+    }
+    if (this.divisionId !== null && !UUID_PATTERN.test(this.divisionId)) {
+      throw new InvalidPositionDataError('La división debe ser un UUID');
     }
   }
 }

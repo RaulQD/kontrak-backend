@@ -7,16 +7,13 @@ import { Position } from '../../../domain/entities/position.entity';
 /**
  * Columnas que escribe la API. Sin `isActive` (US-038), `divisionId` (D3,
  * US-034), `canonicalName` (US-036), ni `deletedAt` (lo pone softDelete), ni
- * las fechas (las pone la base y Prisma).
+ * Columnas que escribe la API. Sin `isActive` (US-038), `canonicalName`
+ * (US-036), ni `deletedAt` (lo pone softDelete), ni las fechas (las pone la
+ * base y Prisma). `divisionId` entra con US-034 (D12).
  */
 export type PositionWriteData = Omit<
   Prisma.PositionUncheckedCreateInput,
-  | 'isActive'
-  | 'divisionId'
-  | 'canocicalName'
-  | 'deletedAt'
-  | 'createdAt'
-  | 'updatedAt'
+  'isActive' | 'canonicalName' | 'deletedAt' | 'createdAt' | 'updatedAt'
 >;
 
 export type PositionUpdateData = Omit<PositionWriteData, 'id' | 'code'>;
@@ -36,6 +33,7 @@ export const PositionMapper = {
       minSalary: salaryText(row.minSalary),
       maxSalary: salaryText(row.maxSalary),
       sunatOccupationCode: row.sunatOccupationCode,
+      divisionId: row.divisionId,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     });
@@ -56,6 +54,7 @@ export const PositionMapper = {
       minSalary: position.minSalary,
       maxSalary: position.maxSalary,
       sunatOccupationCode: position.sunatOccupationCode,
+      divisionId: position.divisionId,
     };
   },
 };

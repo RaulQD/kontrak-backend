@@ -222,6 +222,8 @@ describe('US-035: /api/organization/positions', () => {
         { sunatOccupationCode: '12345' },
         'sunatOccupationCode',
       ],
+      // US-034 (D12): divisionId se acepta, pero tiene que ser un UUID.
+      ['división que no es un UUID', { divisionId: 'X' }, 'divisionId'],
     ])('422 · %s', async (_caso, over, field) => {
       const res = await crear({ name: nuevoNombre(), ...over }).expect(422);
       expect(res.body.errors).toContainEqual(
@@ -251,7 +253,6 @@ describe('US-035: /api/organization/positions', () => {
 
     it.each([
       ['code', 'lo genera el servidor (D2)'],
-      ['divisionId', 'llega con US-034 (D3)'],
       ['isActive', 'es de US-038'],
     ])('422 · no acepta %s: %s', async (campo) => {
       const res = await crear({
@@ -328,7 +329,8 @@ describe('US-035: /api/organization/positions', () => {
       ['búsqueda de 1 carácter', { search: 'A' }],
       ['requiresSctr que no es true ni false', { requiresSctr: 'si' }],
       ['nivel de riesgo que no existe', { sctrRiskLevel: 'MEDIO' }],
-      ['un parámetro que no existe', { divisionId: 'X' }],
+      ['divisionId que no es un UUID', { divisionId: 'X' }],
+      ['un parámetro que no existe', { orden: 'name' }],
     ])('422 · %s', async (_caso, query) => {
       await listar(query).expect(422);
     });

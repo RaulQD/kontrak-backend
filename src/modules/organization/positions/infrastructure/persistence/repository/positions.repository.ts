@@ -31,6 +31,7 @@ export class PrismaPositionRepository implements IPositionRepository {
       ...(filters.requiresSctr !== undefined && {
         requiresSctr: filters.requiresSctr,
       }),
+      ...(filters.divisionId && { divisionId: filters.divisionId }),
       ...(filters.search && {
         name: { contains: escapeLike(filters.search), mode: 'insensitive' },
       }),

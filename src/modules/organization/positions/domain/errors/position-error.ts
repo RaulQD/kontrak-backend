@@ -31,6 +31,19 @@ export class PositionInUseError extends ConflictError {
     );
   }
 }
+/** La división no existe o está anulada: anulada cuenta como inexistente (D12). */
+export class PositionDivisionNotFoundError extends ValidationError {
+  constructor(id: string) {
+    super(`La división ${id} no existe`);
+  }
+}
+
+/** La división existe, pero con is_active = false (D12): 422. */
+export class PositionDivisionInactiveError extends ValidationError {
+  constructor(id: string) {
+    super(`La división ${id} está inactiva`);
+  }
+}
 
 /** Invariante del puesto incumplida (nombre, sueldos, código SUNAT, etc.). */
 export class InvalidPositionDataError extends ValidationError {}
