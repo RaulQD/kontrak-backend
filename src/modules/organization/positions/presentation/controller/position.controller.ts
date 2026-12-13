@@ -23,7 +23,7 @@ export class PositionController {
   ) {}
 
   public list = catchError(async (req: Request, res: Response) => {
-    const { page, limit, search, sctrRiskLevel, requiresSctr } =
+    const { page, limit, search, sctrRiskLevel, requiresSctr, divisionId } =
       req.query as unknown as ListPositionsQuery;
     const filters: PositionFilters = {
       page,
@@ -31,6 +31,7 @@ export class PositionController {
       ...(search && { search }),
       ...(sctrRiskLevel && { sctrRiskLevel }),
       ...(requiresSctr !== undefined && { requiresSctr }),
+      ...(divisionId && { divisionId }),
     };
     const result = await this.listPositionUseCase.execute(filters);
     return ApiResponse.paginated(res, result.items, {

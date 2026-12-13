@@ -11,11 +11,16 @@ import {
   PositionOutput,
   toPositionOutput,
 } from '../dto/position.dto';
-import { IPositionRepository } from '../port/position.port';
+import {
+  IPositionDivisionReader,
+  IPositionRepository,
+} from '../port/position.port';
+import { assertDivisionAssignable, loadDivisionNames } from '../division';
 
 export class CreatePositionUseCase {
   constructor(
     private readonly positionRepository: IPositionRepository,
+    private readonly divisionReader: IPositionDivisionReader,
     private readonly auditContext: AuditContextProvider,
     private readonly newId: () => string = () => crypto.randomUUID(),
     private readonly clock: () => Date = () => new Date(),
@@ -30,6 +35,7 @@ export class CreatePositionUseCase {
         minSalary: input.minSalary ?? null,
         maxSalary: input.maxSalary ?? null,
         sunatOccupationCode: input.sunatOccupationCode ?? null,
+        divisionId: input.divisionId ?? null,
       },
       this.newId(),
       this.clock(),
@@ -38,11 +44,16 @@ export class CreatePositionUseCase {
     if (owner) {
       throw new DuplicatePositionNameError(position.name, owner.annulled);
     }
+    if (position.divisionId !== null) {
+      await assertDivisionAssignable(this.divisionReader, position.divisionId);
+    }
+
     const saved = await this.positionRepository.create(
       position,
       this.auditEntry(position),
     );
-    return toPositionOutput(saved);
+    const divisionNames = await loadDivisionNames(this.divisionReader, [saved]);
+    return toPositionOutput(saved, divisionNames);
   }
 
   private auditEntry(position: Position): AuditEntry {

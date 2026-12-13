@@ -3,20 +3,29 @@ import { AuditAction } from '../../../../../shared/audit/audit-entry';
 import {
   DuplicatePositionNameError,
   InvalidPositionDataError,
+  PositionDivisionInactiveError,
+  PositionDivisionNotFoundError,
   PositionNotFoundError,
 } from '../../domain/errors/position-error';
 import {
   CONTEXT,
+  DIVISION_ID,
+  OTHER_DIVISION_ID,
   OTHER_ID,
   POSITION_ID,
   SAVED_AT,
+  divisionRef,
   makeFakes,
   makePosition,
 } from '../../../../../../tests/helpers/position-fakes';
 import { UpdatePositionUseCase } from './update-position.use-case';
 
 const makeUseCase = (fakes: ReturnType<typeof makeFakes>) =>
-  new UpdatePositionUseCase(fakes.asRepository, () => CONTEXT);
+  new UpdatePositionUseCase(
+    fakes.asRepository,
+    fakes.asDivisionReader,
+    () => CONTEXT,
+  );
 
 describe('UpdatePositionUseCase', () => {
   it('404 si el puesto no existe o está anulado', async () => {
@@ -87,5 +96,85 @@ describe('UpdatePositionUseCase', () => {
       makeUseCase(fakes).execute(POSITION_ID, { minSalary: '1600' }),
     ).rejects.toThrow(InvalidPositionDataError);
     expect(fakes.repository.update).not.toHaveBeenCalled();
+  });
+
+  describe('división (US-034, D12)', () => {
+    it('cambia la división por otra activa y la audita por id', async () => {
+      const fakes = makeFakes({
+        current: makePosition({ divisionId: DIVISION_ID }),
+      });
+
+      const result = await makeUseCase(fakes).execute(POSITION_ID, {
+        divisionId: OTHER_DIVISION_ID,
+      });
+
+      expect(result.division).toEqual({ id: OTHER_DIVISION_ID, name: 'Valet' });
+      expect(fakes.repository.update.mock.calls[0]?.[1]).toMatchObject({
+        oldValues: { divisionId: DIVISION_ID },
+        newValues: { divisionId: OTHER_DIVISION_ID },
+      });
+    });
+
+    it('null la quita sin validar ninguna división', async () => {
+      const fakes = makeFakes({
+        current: makePosition({ divisionId: DIVISION_ID }),
+      });
+
+      const result = await makeUseCase(fakes).execute(POSITION_ID, {
+        divisionId: null,
+      });
+
+      expect(result.division).toBeNull();
+      expect(fakes.divisionReader.findRefs).not.toHaveBeenCalled();
+    });
+
+    it('la misma división en mayúsculas no es un cambio: no escribe', async () => {
+      const fakes = makeFakes({
+        current: makePosition({ divisionId: DIVISION_ID }),
+      });
+
+      const result = await makeUseCase(fakes).execute(POSITION_ID, {
+        divisionId: DIVISION_ID.toUpperCase(),
+      });
+
+      expect(result.division?.id).toBe(DIVISION_ID);
+      expect(fakes.repository.update).not.toHaveBeenCalled();
+    });
+
+    it('una división actual que se desactivó no impide editar otro campo', async () => {
+      const fakes = makeFakes({
+        current: makePosition({ divisionId: DIVISION_ID }),
+        divisions: [divisionRef(DIVISION_ID, 'Vieja', { isActive: false })],
+      });
+
+      const result = await makeUseCase(fakes).execute(POSITION_ID, {
+        name: 'cajero principal',
+      });
+
+      expect(result.name).toBe('CAJERO PRINCIPAL');
+      expect(fakes.repository.update).toHaveBeenCalled();
+    });
+
+    it.each([
+      ['no existe', [], PositionDivisionNotFoundError],
+      [
+        'está anulada',
+        [divisionRef(OTHER_DIVISION_ID, 'X', { annulled: true })],
+        PositionDivisionNotFoundError,
+      ],
+      [
+        'está inactiva',
+        [divisionRef(OTHER_DIVISION_ID, 'X', { isActive: false })],
+        PositionDivisionInactiveError,
+      ],
+    ])('422 si la división nueva %s', async (_caso, divisions, error) => {
+      const fakes = makeFakes({ current: makePosition(), divisions });
+      await expect(
+        makeUseCase(fakes).execute(POSITION_ID, {
+          divisionId: OTHER_DIVISION_ID,
+        }),
+      ).rejects.toThrow(error);
+      expect(fakes.repository.update).not.toHaveBeenCalled();
+    });
   });
 });
