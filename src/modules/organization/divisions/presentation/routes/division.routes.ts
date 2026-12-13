@@ -40,5 +40,12 @@ export const DivisionRouter = (controller: DivisionController): Router => {
     validationErrorMiddleware(updateDivisionSchema),
     controller.update,
   );
+  router.delete(
+    '/:id',
+    authenticate,
+    requirePermission('organizacion:anular'),
+    validationErrorMiddleware(divisionIdSchema),
+    controller.remove,
+  );
   return router;
 };

@@ -40,6 +40,7 @@ import { DivisionRouter } from './divisions/presentation/routes/division.routes'
 import type { UnitRef } from './unit-ref';
 import { IBranchEmployeesReader } from './branches/application/port/branch.port';
 import { IPositionEmployeesReader } from './positions/application/port/position.port';
+import { DeleteDivisionUseCase } from './divisions/application/use-case';
 
 // Composition root de organization: el único archivo que otros módulos (y
 // app.ts) importan. Cada submódulo arma su router; aquí se montan juntos.
@@ -77,10 +78,10 @@ const unitReaders = {
 /** Lo que organization necesita de afuera para armar sus rutas (TASK-09). */
 export interface OrganizationDeps {
   /**
-   * Lo que organization lee de los colaboradores: si alguno usa una sede o un
-   * puesto (TASK-09) y quién es el jefe de una división (US-034, D8). Lo
-   * implementa employees y lo inyecta app.ts (D10): organization no importa
-   * employees, así no hay ciclo.
+   * Lo que organization lee de los colaboradores: si alguno usa una sede, un
+   * puesto (TASK-09) o una división, y quién es el jefe de una división
+   * (US-034, D7 y D8). Lo implementa employees y lo inyecta app.ts (D10):
+   * organization no importa employees, así no hay ciclo.
    */
   employeeUsage: IBranchEmployeesReader &
     IPositionEmployeesReader &
@@ -146,6 +147,11 @@ export const buildOrganizationRouter = ({
         employeeUsage,
         currentAuditContext,
       ),
+      new DeleteDivisionUseCase(
+        divisionRepository,
+        employeeUsage,
+        currentAuditContext,
+      ),
     ),
   );
 
@@ -167,6 +173,8 @@ export const organizationUnits = {
     kind: keyof typeof unitReaders,
     ids: readonly string[],
   ): Promise<UnitRef[]> => unitReaders[kind].findRefs(ids),
+  findDivisionsManagedBy: (employeeId: string): Promise<UnitRef[]> =>
+    divisionRepository.findManagedBy(employeeId),
 };
 
 /** Catálogo de ubigeo para otros módulos (US-029, D11). */

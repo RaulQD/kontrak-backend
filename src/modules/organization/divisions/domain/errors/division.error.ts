@@ -38,6 +38,13 @@ export class DivisionManagerInactiveError extends ValidationError {
     super('El jefe debe ser un colaborador ACTIVO');
   }
 }
-
+/** La usan contratos, colaboradores o puestos: no se puede anular (D7). */
+export class DivisionInUseError extends ConflictError {
+  constructor() {
+    super(
+      'La división tiene contratos, colaboradores o puestos asociados: no se puede anular',
+    );
+  }
+}
 /** Invariante de la división incumplida (formato del código, nombre, etc.). */
 export class InvalidDivisionDataError extends ValidationError {}
