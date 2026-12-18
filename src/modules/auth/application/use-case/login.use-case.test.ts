@@ -31,6 +31,8 @@ describe('LoginUseCase: anti-enumeración por tiempo', () => {
       vi.fn<IUserRepository['findPermissionsByUserId']>(),
     findAccessStatus: vi.fn<IUserRepository['findAccessStatus']>(),
     markTokensRevoked: vi.fn<IUserRepository['markTokensRevoked']>(),
+    findByEmployeeId: vi.fn<IUserRepository['findByEmployeeId']>(),
+    deactivate: vi.fn<IUserRepository['deactivate']>(),
   } satisfies IUserRepository;
 
   const refreshRepo = {

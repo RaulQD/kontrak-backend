@@ -12,6 +12,7 @@ import { EmployeeAlreadyTerminatedError } from '../../src/modules/employees/doma
 import {
   borrarUsuarios,
   crearUsuarioConRol,
+  E2E_PASSWORD,
   loginToken,
 } from '../helpers/auth';
 
@@ -49,6 +50,8 @@ interface Ficha {
 describe('US-022: cese del colaborador', () => {
   let app: Express;
   const userIds = {} as Record<Rol, string>;
+  // Cuentas de colaboradores que se cesan en los tests del evento (PR 2).
+  const cuentasDeCesados: string[] = [];
   const tokens = {} as Record<Rol, string>;
   let selfEmployeeId: string;
 
@@ -124,7 +127,7 @@ describe('US-022: cese del colaborador', () => {
   });
 
   afterAll(async () => {
-    const ids = Object.values(userIds);
+    const ids = [...Object.values(userIds), ...cuentasDeCesados];
     await prisma.auditLog.deleteMany({ where: { actorUserId: { in: ids } } });
     await borrarFilasDeEsteArchivo();
     await borrarUsuarios(ids);
@@ -427,6 +430,156 @@ describe('US-022: cese del colaborador', () => {
     it('422 si el id no es un UUID', async () => {
       await cesar('no-es-uuid', cuerpo()).expect(422);
     });
+  });
+
+  describe('la cuenta del cesado: EmployeeTerminated → auth (PR 2, D11)', () => {
+    // bcrypt con costo 12 tarda ~250 ms por login, y aquí hay varios.
+    const LENTO = 20_000;
+    let n = 0;
+
+    /** Un colaborador nuevo con una cuenta EMPLOYEE vinculada y una sesión abierta. */
+    const colaboradorConSesion = async () => {
+      const ficha = await crear();
+      const email = `e2e-cese-cuenta-${++n}@test.local`;
+      const userId = await crearUsuarioConRol(email, 'EMPLOYEE');
+      cuentasDeCesados.push(userId);
+      await prisma.user.update({
+        where: { id: userId },
+        data: { employeeId: ficha.id },
+      });
+      const login = await request(app)
+        .post('/api/auth/login')
+        .send({ email, password: E2E_PASSWORD })
+        .expect(200);
+      return {
+        ficha,
+        email,
+        userId,
+        accessToken: login.body.data.accessToken as string,
+        refreshCookie: login.headers['set-cookie'] as unknown as string[],
+      };
+    };
+
+    it(
+      'al cesarlo pierde el acceso: su token responde 401, el refresh 401 y el login 403',
+      async () => {
+        const sesion = await colaboradorConSesion();
+        const conSuToken = () =>
+          request(app)
+            .get('/api/employees')
+            .set('Authorization', `Bearer ${sesion.accessToken}`);
+        // Antes: autenticado, solo le falta el permiso (EMPLOYEE no lee fichas).
+        await conSuToken().expect(403);
+
+        await cesar(sesion.ficha.id, cuerpo()).expect(200);
+
+        const despues = await conSuToken().expect(401);
+        expect(despues.body.message).toBe(
+          'La sesión fue cerrada. Inicia sesión nuevamente',
+        );
+        await request(app)
+          .post('/api/auth/refresh')
+          .set('Cookie', sesion.refreshCookie)
+          .expect(401);
+        const login = await request(app)
+          .post('/api/auth/login')
+          .send({ email: sesion.email, password: E2E_PASSWORD })
+          .expect(403);
+        expect(login.body.message).toBe('La cuenta está desactivada');
+      },
+      LENTO,
+    );
+
+    it(
+      'la cuenta queda inactiva, con tokensRevokedAt y sin refresh tokens vivos',
+      async () => {
+        const sesion = await colaboradorConSesion();
+
+        await cesar(sesion.ficha.id, cuerpo()).expect(200);
+
+        const cuenta = await prisma.user.findUniqueOrThrow({
+          where: { id: sesion.userId },
+        });
+        expect(cuenta.isActive).toBe(false);
+        expect(cuenta.tokensRevokedAt).not.toBeNull();
+        expect(
+          await prisma.refreshToken.count({
+            where: { userId: sesion.userId, revokedAt: null },
+          }),
+        ).toBe(0);
+      },
+      LENTO,
+    );
+
+    it(
+      'la auditoría une el cese y la cuenta con el mismo correlationId y el mismo actor',
+      async () => {
+        const sesion = await colaboradorConSesion();
+
+        const res = await cesar(sesion.ficha.id, cuerpo()).expect(200);
+
+        const filas = await auditoriaDe(res);
+        expect(filas.map((f) => f.entityType).sort()).toEqual([
+          'employees',
+          'users',
+        ]);
+        expect(filas.find((f) => f.entityType === 'users')).toMatchObject({
+          action: 'UPDATE',
+          entityId: sesion.userId,
+          actorUserId: userIds.HR_ADMIN,
+          oldValues: { isActive: true },
+          newValues: { isActive: false },
+        });
+      },
+      LENTO,
+    );
+
+    it(
+      'si la cuenta ya estaba inactiva, el cese responde 200 y no la audita otra vez',
+      async () => {
+        const sesion = await colaboradorConSesion();
+        await prisma.user.update({
+          where: { id: sesion.userId },
+          data: { isActive: false },
+        });
+
+        const res = await cesar(sesion.ficha.id, cuerpo()).expect(200);
+
+        expect((await auditoriaDe(res)).map((f) => f.entityType)).toEqual([
+          'employees',
+        ]);
+      },
+      LENTO,
+    );
+
+    it('sin cuenta vinculada, el cese responde 200 y solo audita la ficha', async () => {
+      const { id } = await crear();
+
+      const res = await cesar(id, cuerpo()).expect(200);
+
+      expect((await auditoriaDe(res)).map((f) => f.entityType)).toEqual([
+        'employees',
+      ]);
+    });
+
+    it(
+      'las cuentas de otros colaboradores no se tocan',
+      async () => {
+        const cesado = await colaboradorConSesion();
+        const otro = await colaboradorConSesion();
+
+        await cesar(cesado.ficha.id, cuerpo()).expect(200);
+
+        const cuentaDelOtro = await prisma.user.findUniqueOrThrow({
+          where: { id: otro.userId },
+        });
+        expect(cuentaDelOtro).toMatchObject({
+          isActive: true,
+          tokensRevokedAt: null,
+        });
+      },
+      LENTO,
+    );
   });
 
   describe('el PATCH no cesa (D15)', () => {

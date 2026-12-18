@@ -1,4 +1,7 @@
+import { currentAuditContext } from '../../platform/audit/audit-context';
 import { prisma } from '../../platform/database/prisma';
+import type { EmployeeTerminated } from '../../shared/events/integration-events';
+import { DeactivateEmployeeUserUseCase } from './application/use-case/deactivate-employee-user.use-case';
 import { authenticateMiddleware } from './presentation/middlewares/authenticate.middleware';
 import { DeleteSessionUseCase } from './application/use-case/delete-session.use-case';
 import {
@@ -68,6 +71,21 @@ export const userSessionsRouter = UserSessionsRouter(
  */
 export const userEmployeeLinks = {
   findEmployeeIdOfUser: (userId: string) => useRepo.findEmployeeId(userId),
+};
+
+const deactivateEmployeeUser = new DeactivateEmployeeUserUseCase(
+  useRepo,
+  currentAuditContext,
+);
+
+/**
+ * Los consumidores de eventos de auth (US-022). Los suscribe app.ts al bus de
+ * la app: auth no conoce a quien publica.
+ */
+export const authEventHandlers = {
+  /** D11: el cesado pierde el acceso; su cuenta se desactiva y sus sesiones se revocan. */
+  onEmployeeTerminated: (event: EmployeeTerminated): Promise<void> =>
+    deactivateEmployeeUser.execute(event.employeeId),
 };
 export { requirePermission } from './presentation/middlewares/require-permission.middleware';
 export { getAuth } from './presentation/middlewares/get-auth';
