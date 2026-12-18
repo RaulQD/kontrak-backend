@@ -42,7 +42,7 @@ export class EmployeeController {
     return ApiResponse.success(
       res,
       result,
-      'Se registro el cese del colaborador correctamente',
+      'Se registró el cese del colaborador correctamente',
     );
   });
 

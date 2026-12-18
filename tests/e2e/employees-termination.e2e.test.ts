@@ -139,7 +139,7 @@ describe('US-022: cese del colaborador', () => {
 
       expect(res.body).toMatchObject({
         success: true,
-        message: 'Se registro el cese del colaborador correctamente',
+        message: 'Se registró el cese del colaborador correctamente',
         data: {
           id,
           status: 'CESADO',
