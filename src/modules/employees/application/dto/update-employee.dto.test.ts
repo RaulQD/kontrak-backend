@@ -33,11 +33,13 @@ describe('toEmployeeUpdatePatch', () => {
     });
   });
 
-  it('quita status y terminationDate: el cese no se escribe por esta vía', () => {
+  it('quita los campos del cese: no se escriben por esta vía', () => {
     const patch = toEmployeeUpdatePatch({
       phone: '987654321',
       status: 'CESADO',
       terminationDate: '2026-09-01',
+      terminationReason: 'RENUNCIA',
+      terminationReasonDetail: 'Carta de renuncia',
     });
 
     expect(patch).toEqual({ phone: '987654321' });

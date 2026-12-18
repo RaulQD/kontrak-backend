@@ -45,7 +45,13 @@ export class PrismaUserRepository implements IUserRepository {
     });
     return row ? UserMapper.toDomain(row) : null;
   }
-
+  async findEmployeeId(userId: string): Promise<string | null> {
+    const row = await this.prisma.user.findFirst({
+      where: { id: userId, deletedAt: null },
+      select: { employeeId: true },
+    });
+    return row?.employeeId ?? null;
+  }
   async save(user: User): Promise<void> {
     await this.prisma.user.update({
       where: { id: user.id },

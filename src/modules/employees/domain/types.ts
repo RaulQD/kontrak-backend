@@ -9,6 +9,13 @@ export type EmployeeStatus =
 
 export type Sex = 'MASCULINO' | 'FEMENINO';
 
+// El motivo del cese viaja en el evento EmployeeTerminated (US-022, D9): su
+// lista vive con el contrato del evento, en shared, y el dominio la reexporta.
+export {
+  TERMINATION_REASONS,
+  type TerminationReason,
+} from '../../../shared/events/integration-events';
+
 export type MaritalStatus =
   | 'SOLTERO'
   | 'CASADO'
@@ -26,8 +33,8 @@ export type AssignmentKind = 'branch' | 'position' | 'division';
  * `EmployeeProps`: si divergen, `withPatch` ignora el campo en silencio.
  *
  * Clave ausente = no tocar. `null` = poner NULL (solo en los campos nullable).
- * Fuera a propósito: `id`, `createdAt`, `deletedAt`, y `status` /
- * `terminationDate`, que solo cambia el cese (US-022).
+ * Fuera a propósito: `id`, `createdAt`, `deletedAt`, y `status`,
+ * `terminationDate` y el motivo, que solo cambia el cese (US-022).
  */
 export interface EmployeeUpdatePatch {
   employeeCode?: string | null;

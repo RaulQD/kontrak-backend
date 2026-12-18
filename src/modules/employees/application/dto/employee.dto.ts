@@ -7,6 +7,7 @@ import {
   EmployeeStatus,
   MaritalStatus,
   Sex,
+  TerminationReason,
 } from '../../domain/types';
 
 /** Una pieza de la asignación vigente, con id y nombre (TASK-09, D5). */
@@ -42,6 +43,7 @@ export interface EmployeeOutput {
   hireDate: string; // YYYY-MM-DD
   terminationDate: string | null; // YYYY-MM-DD
   status: EmployeeStatus;
+  terminationReason: TerminationReason | null; // US-022, D13
   // Asignación vigente (TASK-09): null si no la tiene.
   branch: AssignmentOutput | null;
   position: AssignmentOutput | null;
@@ -53,6 +55,7 @@ export interface EmployeeOutput {
   // Solo existen si el actor tiene colaborador:leer_sensible.
   hasChildrenUnder18?: boolean;
   essaludLifeInsurance?: boolean;
+  terminationReasonDetail?: string | null; // US-022, D13
 }
 // Columnas @db.Date: sin hora, para que el front en Lima no muestre el día anterior.
 const toDateOnly = (d: Date): string => d.toISOString().slice(0, 10);
@@ -99,6 +102,7 @@ export function toEmployeeOutput(
     hireDate: toDateOnly(view.hireDate),
     terminationDate: toDateOnlyOrNull(view.terminationDate),
     status: view.status,
+    terminationReason: view.terminationReason,
     branch: assignment('branch', view.branchId),
     position: assignment('position', view.positionId),
     division: assignment('division', view.divisionId),
@@ -112,7 +116,8 @@ export function toEmployeeOutput(
 
   if (
     view.hasChildrenUnder18 === undefined ||
-    view.essaludLifeInsurance === undefined
+    view.essaludLifeInsurance === undefined ||
+    view.terminationReasonDetail === undefined
   ) {
     throw new Error(
       'La lectura con permiso sensible no trajo los campos sensibles',
@@ -120,5 +125,6 @@ export function toEmployeeOutput(
   }
   output.hasChildrenUnder18 = view.hasChildrenUnder18;
   output.essaludLifeInsurance = view.essaludLifeInsurance;
+  output.terminationReasonDetail = view.terminationReasonDetail;
   return output;
 }

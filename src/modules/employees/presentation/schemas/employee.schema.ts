@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { DOCUMENT_PATTERNS } from '../../domain/entities/employee.entity';
-import { DocumentType } from '../../domain/types';
+import { DocumentType, TERMINATION_REASONS } from '../../domain/types';
 
 export const listEmployeesSchema = z.object({
   query: z.strictObject({
@@ -182,9 +182,12 @@ export const updateEmployeeSchema = z.object({
       branchId: z.uuid('Debe ser un UUID').nullable().optional(),
       positionId: z.uuid('Debe ser un UUID').nullable().optional(),
       divisionId: z.uuid('Debe ser un UUID').nullable().optional(),
-      // D5: se aceptan aquí para que el caso de uso responda 403 y no 422.
+      // D5 (y D15 de US-022): se aceptan aquí para que el caso de uso
+      // responda 403 y no 422. Solo los escribe el cese.
       status: z.unknown().optional(),
       terminationDate: z.unknown().optional(),
+      terminationReason: z.unknown().optional(),
+      terminationReasonDetail: z.unknown().optional(),
     })
     .refine((body) => Object.keys(body).length > 0, {
       message: 'Debe enviar al menos un campo',
@@ -206,3 +209,20 @@ export const updateEmployeeSchema = z.object({
     }),
 });
 export type UpdateEmployeeBody = z.infer<typeof updateEmployeeSchema>['body'];
+
+/** US-022: el cese. La fecha llega sin hora, como hireDate. */
+export const terminateEmployeeSchema = z.object({
+  params: z.object({ id: z.uuid() }),
+  body: z.strictObject({
+    terminationDate: dateOnly,
+    reason: z.enum(TERMINATION_REASONS, {
+      error: `Use uno de: ${TERMINATION_REASONS.join(', ')}`,
+    }),
+    reasonDetail: z
+      .string()
+      .trim()
+      .min(1, 'Si lo envías, no puede estar vacío')
+      .max(300, 'Máximo 300 caracteres')
+      .optional(),
+  }),
+});

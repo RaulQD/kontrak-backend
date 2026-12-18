@@ -98,6 +98,7 @@ const makeRepository = (
     const {
       hasChildrenUnder18: _hijos,
       essaludLifeInsurance: _seguro,
+      terminationReasonDetail: _detalle,
       ...publica
     } = full;
     return publica;
@@ -121,6 +122,7 @@ const makeRepository = (
       },
     ),
     softDelete: vi.fn(),
+    terminate: vi.fn(),
     hasContracts: vi.fn(),
     findViewById: vi.fn(async (_id: string, read: ReadOptions) =>
       toView(saved, read),
@@ -148,6 +150,8 @@ describe('UpdateEmployeeUseCase', () => {
     it.each([
       ['status', { status: 'CESADO' }],
       ['terminationDate', { terminationDate: '2026-09-01' }],
+      ['terminationReason', { terminationReason: 'RENUNCIA' }],
+      ['terminationReasonDetail', { terminationReasonDetail: 'Carta' }],
     ])('rechaza el intento de cese con %s (403)', async (_campo, input) => {
       const { useCase, repository } = makeUseCase();
 
@@ -155,6 +159,10 @@ describe('UpdateEmployeeUseCase', () => {
 
       expect(error).toBeInstanceOf(TerminationNotAllowedError);
       expect(error.statusCode).toBe(403);
+      // D15 de US-022: el mensaje se lee en el front, sin rutas ni códigos.
+      expect(error.message).toBe(
+        'El estado y los datos del cese no se editan en la ficha: el cese se registra aparte',
+      );
       expect(repository.findById).not.toHaveBeenCalled();
     });
 

@@ -49,6 +49,7 @@ export const EmployeeMapper = {
       hireDate: row.hireDate,
       terminationDate: row.terminationDate,
       status: row.status,
+      terminationReason: row.terminationReason,
       photoUrl: row.photoUrl,
       branchId: row.branchId,
       positionId: row.positionId,
@@ -61,6 +62,9 @@ export const EmployeeMapper = {
       }),
       ...(row.essaludLifeInsurance !== undefined && {
         essaludLifeInsurance: row.essaludLifeInsurance,
+      }),
+      ...(row.terminationReasonDetail !== undefined && {
+        terminationReasonDetail: row.terminationReasonDetail,
       }),
     };
   },
@@ -85,6 +89,8 @@ export const EmployeeMapper = {
       hireDate: row.hireDate,
       terminationDate: row.terminationDate,
       status: row.status,
+      terminationReason: row.terminationReason,
+      terminationReasonDetail: row.terminationReasonDetail,
       hasChildrenUnder18: row.hasChildrenUnder18,
       essaludLifeInsurance: row.essaludLifeInsurance,
       photoUrl: row.photoUrl,
@@ -117,6 +123,8 @@ export const EmployeeMapper = {
       hireDate: employee.hireDate,
       terminationDate: employee.terminationDate,
       status: employee.status,
+      terminationReason: employee.terminationReason,
+      terminationReasonDetail: employee.terminationReasonDetail,
       hasChildrenUnder18: employee.hasChildrenUnder18,
       essaludLifeInsurance: employee.essaludLifeInsurance,
       photoUrl: employee.photoUrl,
@@ -125,6 +133,16 @@ export const EmployeeMapper = {
       divisionId: employee.divisionId,
       createdAt: employee.createdAt,
       deletedAt: employee.deletedAt,
+    };
+  },
+
+  /** Lo que escribe el cese (US-022): nada más que estas cuatro columnas. */
+  toTerminationData(employee: Employee): EmployeeUpdateData {
+    return {
+      status: employee.status,
+      terminationDate: employee.terminationDate,
+      terminationReason: employee.terminationReason,
+      terminationReasonDetail: employee.terminationReasonDetail,
     };
   },
 

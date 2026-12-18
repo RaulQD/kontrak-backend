@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { Employee, NewEmployeeProps } from './employee.entity';
+import {
+  Employee,
+  NewEmployeeProps,
+  TerminationInput,
+} from './employee.entity';
 import {
   AssignmentInactiveError,
   AssignmentNotFoundError,
+  EmployeeAlreadyTerminatedError,
   EmployeeNotFoundError,
+  FutureTerminationDateError,
   InvalidEmployeeDataError,
 } from '../errors/employee.error';
+import type { EmployeeStatus } from '../types';
 
 const NOW = new Date('2026-11-16T12:00:00.000Z');
 const ID = '7d0b6c0e-0a0e-4f9b-9a57-2f4b6d1c3e10';
@@ -140,18 +147,147 @@ describe('Employee', () => {
     });
   });
 
-  describe('terminate', () => {
-    it('deja al colaborador CESADO con su fecha de cese', () => {
-      const terminated = makeEmployee().terminate(new Date('2026-10-31'));
+  describe('terminate (US-022)', () => {
+    // Hoy en Lima, a medianoche UTC: lo calcula el caso de uso (D4).
+    const TODAY = new Date('2026-12-16T00:00:00.000Z');
+    const cese = (over: Partial<TerminationInput> = {}): TerminationInput => ({
+      date: new Date('2026-12-15T00:00:00.000Z'),
+      reason: 'RENUNCIA',
+      reasonDetail: null,
+      ...over,
+    });
+    const withStatus = (status: EmployeeStatus): Employee =>
+      Employee.fromPersistence({ ...makeEmployee(), status });
 
-      expect(terminated.status).toBe('CESADO');
-      expect(terminated.terminationDate).toEqual(new Date('2026-10-31'));
+    it('deja al colaborador CESADO con su fecha y su motivo', () => {
+      const terminated = makeEmployee().terminate(
+        cese({ reasonDetail: '  Presentó su carta de renuncia  ' }),
+        TODAY,
+      );
+
+      expect(terminated).toMatchObject({
+        status: 'CESADO',
+        terminationDate: new Date('2026-12-15T00:00:00.000Z'),
+        terminationReason: 'RENUNCIA',
+        terminationReasonDetail: 'Presentó su carta de renuncia',
+      });
+    });
+
+    it.each<EmployeeStatus>([
+      'ACTIVO',
+      'SUSPENDIDO',
+      'VACACIONES',
+      'SUBSIDIADO',
+    ])('se puede cesar desde %s (D5)', (status) => {
+      expect(withStatus(status).terminate(cese(), TODAY).status).toBe('CESADO');
+    });
+
+    it('no cesa dos veces: 409 con la fecha del cese original (D5)', () => {
+      const cesado = makeEmployee().terminate(cese(), TODAY);
+
+      expect(() => cesado.terminate(cese(), TODAY)).toThrow(
+        EmployeeAlreadyTerminatedError,
+      );
+      expect(() => cesado.terminate(cese(), TODAY)).toThrow(
+        'El colaborador ya está cesado desde el 2026-12-15',
+      );
+    });
+
+    it('acepta la fecha de hoy y rechaza la de mañana (D4)', () => {
+      expect(
+        makeEmployee().terminate(cese({ date: TODAY }), TODAY).terminationDate,
+      ).toEqual(TODAY);
+      expect(() =>
+        makeEmployee().terminate(
+          cese({ date: new Date('2026-12-17T00:00:00.000Z') }),
+          TODAY,
+        ),
+      ).toThrow(FutureTerminationDateError);
     });
 
     it('rechaza una fecha de cese anterior al ingreso', () => {
-      expect(() => makeEmployee().terminate(new Date('2026-08-01'))).toThrow(
-        InvalidEmployeeDataError,
+      expect(() =>
+        makeEmployee().terminate(
+          cese({ date: new Date('2026-08-01T00:00:00.000Z') }),
+          TODAY,
+        ),
+      ).toThrow('La fecha de cese no puede ser anterior a la fecha de ingreso');
+    });
+
+    it('con OTRO exige el detalle; solo espacios cuenta como vacío (D2)', () => {
+      for (const reasonDetail of [null, '   ']) {
+        expect(() =>
+          makeEmployee().terminate(
+            cese({ reason: 'OTRO', reasonDetail }),
+            TODAY,
+          ),
+        ).toThrow('Con el motivo OTRO, el detalle es obligatorio');
+      }
+      expect(
+        makeEmployee().terminate(
+          cese({ reason: 'OTRO', reasonDetail: 'Cierre de la playa' }),
+          TODAY,
+        ).terminationReasonDetail,
+      ).toBe('Cierre de la playa');
+    });
+
+    it('el detalle tiene hasta 300 caracteres', () => {
+      expect(() =>
+        makeEmployee().terminate(
+          cese({ reasonDetail: 'x'.repeat(301) }),
+          TODAY,
+        ),
+      ).toThrow('El campo terminationReasonDetail excede 300 caracteres');
+      expect(
+        makeEmployee().terminate(cese({ reasonDetail: 'x'.repeat(300) }), TODAY)
+          .terminationReasonDetail,
+      ).toHaveLength(300);
+    });
+
+    it('no modifica la instancia original', () => {
+      const original = makeEmployee();
+
+      original.terminate(cese(), TODAY);
+
+      expect(original).toMatchObject({
+        status: 'ACTIVO',
+        terminationDate: null,
+        terminationReason: null,
+      });
+    });
+
+    it('un colaborador que no está CESADO no puede tener motivo (D3)', () => {
+      const incoherente = Employee.fromPersistence({
+        ...makeEmployee(),
+        terminationReason: 'RENUNCIA',
+      });
+
+      expect(() => incoherente.withPatch({ phone: '988777666' })).toThrow(
+        'Solo un colaborador CESADO puede tener motivo de cese',
       );
+    });
+
+    it('no hay detalle sin motivo (D3)', () => {
+      const sinMotivo = Employee.fromPersistence({
+        ...makeEmployee(),
+        status: 'CESADO',
+        terminationDate: new Date('2026-12-15T00:00:00.000Z'),
+        terminationReasonDetail: 'Texto suelto',
+      });
+
+      expect(() => sinMotivo.withPatch({ phone: '988777666' })).toThrow(
+        'El detalle del cese requiere un motivo',
+      );
+    });
+
+    it('un cesado anterior a US-022, sin motivo, sigue siendo válido (D3)', () => {
+      const legado = Employee.fromPersistence({
+        ...makeEmployee(),
+        status: 'CESADO',
+        terminationDate: new Date('2026-12-15T00:00:00.000Z'),
+      });
+
+      expect(legado.withPatch({ phone: '988777666' }).phone).toBe('988777666');
     });
   });
 
@@ -241,7 +377,14 @@ describe('asignación vigente (TASK-09)', () => {
   );
 
   it('el cese conserva la asignación', () => {
-    const cesado = asignado().terminate(new Date('2026-12-31T00:00:00.000Z'));
+    const cesado = asignado().terminate(
+      {
+        date: new Date('2026-12-15T00:00:00.000Z'),
+        reason: 'RENUNCIA',
+        reasonDetail: null,
+      },
+      new Date('2026-12-16T00:00:00.000Z'),
+    );
     expect(cesado).toMatchObject({
       status: 'CESADO',
       branchId: BRANCH,

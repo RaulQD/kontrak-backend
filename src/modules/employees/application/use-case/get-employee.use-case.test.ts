@@ -33,6 +33,7 @@ const makeView = (over: Partial<EmployeeView> = {}): EmployeeView => ({
   hireDate: new Date('2026-08-01'),
   terminationDate: null,
   status: 'ACTIVO',
+  terminationReason: null,
   photoUrl: null,
   branchId: null,
   positionId: null,
@@ -77,7 +78,11 @@ describe('GetEmployeeUseCase', () => {
 
   it('con colaborador:leer_sensible los pide y los devuelve', async () => {
     const { repository, findViewById } = makeRepository(
-      makeView({ hasChildrenUnder18: true, essaludLifeInsurance: true }),
+      makeView({
+        hasChildrenUnder18: true,
+        essaludLifeInsurance: true,
+        terminationReasonDetail: null,
+      }),
     );
 
     const output = await new GetEmployeeUseCase(
@@ -89,6 +94,7 @@ describe('GetEmployeeUseCase', () => {
     expect(output).toMatchObject({
       hasChildrenUnder18: true,
       essaludLifeInsurance: true,
+      terminationReasonDetail: null,
     });
   });
 

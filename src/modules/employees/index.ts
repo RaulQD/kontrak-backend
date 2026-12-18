@@ -11,11 +11,15 @@ import { UpdateEmployeeUseCase } from './application/use-case/update-employee.us
 import { PrismaEmployeeRepository } from './infrastructure/persistence/repository/employee.repository';
 import { EmployeeController } from './presentation/controllers/employee.controller';
 import { EmployeeRouter } from './presentation/routes/employee.routes';
+import { TerminateEmployeeUseCase } from './application/use-case/terminate-employee.use-case';
+import { IActorEmployeeReader } from './application/port/actor-employee-reader.port';
+import { userEmployeeLinks } from '../auth';
 
 const employeeRepository = new PrismaEmployeeRepository(prisma);
 // La anotación de tipo es el contrato: si organization cambia la forma, tsc falla aquí.
 const organizationReader: IOrganizationReader = organizationUnits;
 const ubigeoReader: IUbigeoReader = { exists: ubigeoExists };
+const actorEmployees: IActorEmployeeReader = userEmployeeLinks;
 
 const employeeController = new EmployeeController(
   new GetEmployeeUseCase(employeeRepository, organizationReader),
@@ -35,6 +39,12 @@ const employeeController = new EmployeeController(
   new DeleteEmployeeUseCase(
     employeeRepository,
     organizationReader,
+    currentAuditContext,
+  ),
+  new TerminateEmployeeUseCase(
+    employeeRepository,
+    organizationReader,
+    actorEmployees,
     currentAuditContext,
   ),
 );
