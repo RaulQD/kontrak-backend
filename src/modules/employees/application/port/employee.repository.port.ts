@@ -1,6 +1,6 @@
 import { AuditEntry } from '../../../../shared/audit/audit-entry';
 import { Employee, EmployeeProps } from '../../domain/entities/employee.entity';
-import { SensitiveField } from '../../domain/sensitive-fields';
+import { SensitiveReadField } from '../../domain/sensitive-fields';
 import {
   DocumentType,
   EmployeeFilters,
@@ -8,8 +8,11 @@ import {
   Page,
 } from '../../domain/types';
 
-export type EmployeeView = Omit<EmployeeProps, SensitiveField | 'nationality'> &
-  Partial<Pick<EmployeeProps, SensitiveField>> & {
+export type EmployeeView = Omit<
+  EmployeeProps,
+  SensitiveReadField | 'nationality'
+> &
+  Partial<Pick<EmployeeProps, SensitiveReadField>> & {
     // La columna admite NULL (schema.prisma: String?), y una fila legacy puede
     // no tenerla. La vista lo refleja en vez de inventar "PERUANA".
     nationality: string | null;
@@ -38,6 +41,12 @@ export interface IEmployeeRepository {
     audit: AuditEntry,
   ): Promise<void>;
   softDelete(id: string, deletedAt: Date, audit: AuditEntry): Promise<void>;
+  /**
+   * El cese (US-022): escribe estado, fecha y motivo con su auditoría, en una
+   * transacción. Si otra petición lo cesó o lo anuló en el medio, responde
+   * EmployeeAlreadyTerminatedError (D5).
+   */
+  terminate(employee: Employee, audit: AuditEntry): Promise<void>;
   hasContracts(employeeId: string): Promise<boolean>;
 }
 export interface IUbigeoReader {

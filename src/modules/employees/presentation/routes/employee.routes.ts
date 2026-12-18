@@ -6,6 +6,7 @@ import {
   createEmployeeSchema,
   employeeIdSchema,
   listEmployeesSchema,
+  terminateEmployeeSchema,
   updateEmployeeSchema,
 } from '../schemas/employee.schema';
 
@@ -46,6 +47,13 @@ export const EmployeeRouter = (controller: EmployeeController): Router => {
     requirePermission('colaborador:cesar'),
     validationErrorMiddleware(employeeIdSchema),
     controller.softDelete,
+  );
+  router.post(
+    '/:id/termination',
+    authenticate,
+    requirePermission('colaborador:cesar'),
+    validationErrorMiddleware(terminateEmployeeSchema),
+    controller.terminate,
   );
 
   return router;

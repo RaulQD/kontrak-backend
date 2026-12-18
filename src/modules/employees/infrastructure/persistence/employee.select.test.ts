@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { SENSITIVE_FIELDS } from '../../domain/sensitive-fields';
+import {
+  SENSITIVE_FIELDS,
+  SENSITIVE_READ_FIELDS,
+} from '../../domain/sensitive-fields';
 import {
   FULL_SELECT,
   PUBLIC_SELECT,
@@ -10,15 +13,21 @@ import {
 // colaborador:leer_sensible el repositorio usa PUBLIC_SELECT (escenario 8).
 describe('employee.select', () => {
   it('PUBLIC_SELECT no pide ninguna columna sensible', () => {
-    for (const field of SENSITIVE_FIELDS) {
+    for (const field of SENSITIVE_READ_FIELDS) {
       expect(PUBLIC_SELECT).not.toHaveProperty(field);
     }
   });
 
   it('SENSITIVE_SELECT pide exactamente los campos sensibles del dominio', () => {
     expect(Object.keys(SENSITIVE_SELECT).sort()).toEqual(
-      [...SENSITIVE_FIELDS].sort(),
+      [...SENSITIVE_READ_FIELDS].sort(),
     );
+  });
+
+  it('el detalle del cese se lee como sensible, pero no se edita por PATCH (US-022, D13)', () => {
+    expect(SENSITIVE_READ_FIELDS).toContain('terminationReasonDetail');
+    expect(SENSITIVE_FIELDS).not.toContain('terminationReasonDetail');
+    expect(PUBLIC_SELECT).toHaveProperty('terminationReason', true);
   });
 
   it('FULL_SELECT es lo público más lo sensible, nada más', () => {

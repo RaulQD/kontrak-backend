@@ -1,4 +1,8 @@
-import { InvalidEmployeeDataError } from '../errors/employee.error';
+import {
+  EmployeeAlreadyTerminatedError,
+  FutureTerminationDateError,
+  InvalidEmployeeDataError,
+} from '../errors/employee.error';
 import { buildFullName } from '../full-name';
 import {
   DocumentType,
@@ -6,6 +10,7 @@ import {
   EmployeeUpdatePatch,
   MaritalStatus,
   Sex,
+  TerminationReason,
 } from '../types';
 
 /** Formato por tipo de documento. Solo DNI tiene respaldo de CHECK en la BD
@@ -48,7 +53,14 @@ const MAX = {
   phone: 20,
   address: 300,
   photoUrl: 500,
+  terminationReasonDetail: 300,
 } as const;
+
+/** El detalle se guarda sin espacios a los lados; vacío cuenta como sin detalle. */
+const normalizeDetail = (detail: string | null): string | null => {
+  const trimmed = detail?.trim() ?? '';
+  return trimmed === '' ? null : trimmed;
+};
 
 export interface EmployeeProps {
   id: string;
@@ -70,6 +82,8 @@ export interface EmployeeProps {
   hireDate: Date;
   terminationDate: Date | null;
   status: EmployeeStatus;
+  terminationReason: TerminationReason | null;
+  terminationReasonDetail: string | null;
   hasChildrenUnder18: boolean;
   essaludLifeInsurance: boolean;
   photoUrl: string | null;
@@ -81,8 +95,21 @@ export interface EmployeeProps {
 }
 export type NewEmployeeProps = Omit<
   EmployeeProps,
-  'id' | 'status' | 'terminationDate' | 'createdAt' | 'deletedAt'
+  | 'id'
+  | 'status'
+  | 'terminationDate'
+  | 'terminationReason'
+  | 'terminationReasonDetail'
+  | 'createdAt'
+  | 'deletedAt'
 >;
+
+/** Lo que registra el cese (US-022). `date` llega a medianoche UTC, como hireDate. */
+export interface TerminationInput {
+  date: Date;
+  reason: TerminationReason;
+  reasonDetail: string | null;
+}
 
 export class Employee {
   readonly id: string;
@@ -105,6 +132,8 @@ export class Employee {
   readonly hireDate: Date;
   readonly terminationDate: Date | null;
   readonly status: EmployeeStatus;
+  readonly terminationReason: TerminationReason | null;
+  readonly terminationReasonDetail: string | null;
   readonly hasChildrenUnder18: boolean;
   readonly essaludLifeInsurance: boolean;
   readonly photoUrl: string | null;
@@ -134,6 +163,8 @@ export class Employee {
     this.hireDate = props.hireDate;
     this.terminationDate = props.terminationDate;
     this.status = props.status;
+    this.terminationReason = props.terminationReason;
+    this.terminationReasonDetail = props.terminationReasonDetail;
     this.hasChildrenUnder18 = props.hasChildrenUnder18;
     this.essaludLifeInsurance = props.essaludLifeInsurance;
     this.photoUrl = props.photoUrl;
@@ -152,6 +183,8 @@ export class Employee {
       id,
       status: 'ACTIVO',
       terminationDate: null,
+      terminationReason: null,
+      terminationReasonDetail: null,
       createdAt: now,
       deletedAt: null,
     });
@@ -180,13 +213,24 @@ export class Employee {
     candidate.validate();
     return candidate;
   }
-
-  terminate(date: Date): Employee {
+  /**
+   * El cese (US-022). `today` es la fecha de hoy en Lima, a medianoche UTC
+   * (D4): la calcula el caso de uso con su reloj, para poder probarla.
+   */
+  terminate(input: TerminationInput, today: Date): Employee {
+    // D5: se cesa desde cualquier estado salvo CESADO.
+    if (this.status === 'CESADO') {
+      throw new EmployeeAlreadyTerminatedError(this.terminationDate);
+    }
+    if (input.date > today) throw new FutureTerminationDateError();
     const candidate = new Employee({
       ...this,
       status: 'CESADO',
-      terminationDate: date,
+      terminationDate: input.date,
+      terminationReason: input.reason,
+      terminationReasonDetail: normalizeDetail(input.reasonDetail),
     });
+    // La fecha contra el ingreso, el largo del detalle y OTRO sin detalle.
     candidate.validate();
     return candidate;
   }
@@ -206,6 +250,7 @@ export class Employee {
     this.assertUbigeo();
     this.assertNationality();
     this.assertStatusTerminationCoherence();
+    this.assertTerminationReason();
     this.assertDateRange();
     this.assertAssignmentIds();
   }
@@ -238,6 +283,7 @@ export class Employee {
       ['phone', this.phone],
       ['address', this.address],
       ['photoUrl', this.photoUrl],
+      ['terminationReasonDetail', this.terminationReasonDetail],
     ];
     for (const [field, value] of checks) {
       if (value !== null && value.length > MAX[field]) {
@@ -275,6 +321,31 @@ export class Employee {
     if (this.status !== 'CESADO' && this.terminationDate !== null) {
       throw new InvalidEmployeeDataError(
         'Solo un colaborador CESADO puede tener fecha de cese',
+      );
+    }
+  }
+  private assertTerminationReason(): void {
+    // Respalda ck_employees_termination_reason (D3): sin esto sale 500 en vez de 422.
+    if (this.status !== 'CESADO' && this.terminationReason !== null) {
+      throw new InvalidEmployeeDataError(
+        'Solo un colaborador CESADO puede tener motivo de cese',
+      );
+    }
+    if (
+      this.terminationReason === null &&
+      this.terminationReasonDetail !== null
+    ) {
+      throw new InvalidEmployeeDataError(
+        'El detalle del cese requiere un motivo',
+      );
+    }
+    // D2: OTRO sin explicación no le dice nada a nadie.
+    if (
+      this.terminationReason === 'OTRO' &&
+      this.terminationReasonDetail === null
+    ) {
+      throw new InvalidEmployeeDataError(
+        'Con el motivo OTRO, el detalle es obligatorio',
       );
     }
   }

@@ -17,6 +17,7 @@ import { assertAssignable, loadAssignmentNames } from '../assignment';
 import { EmployeeOutput, toEmployeeOutput } from '../dto/employee.dto';
 import {
   EmployeeUpdateInput,
+  TERMINATION_FIELDS,
   toEmployeeUpdatePatch,
 } from '../dto/update-employee.dto';
 import {
@@ -44,9 +45,9 @@ export class UpdateEmployeeUseCase {
     actor: ActorContext,
   ): Promise<EmployeeOutput> {
     // 1. Permisos (D5 y D6), antes de leer nada.
-    if (input.status !== undefined || input.terminationDate !== undefined) {
+    if (TERMINATION_FIELDS.some((field) => input[field] !== undefined)) {
       throw new TerminationNotAllowedError(
-        'El cese se registra con su propio proceso (US-022)',
+        'El estado y los datos del cese no se editan en la ficha: el cese se registra aparte',
       );
     }
     const sentSensitive = SENSITIVE_FIELDS.filter(

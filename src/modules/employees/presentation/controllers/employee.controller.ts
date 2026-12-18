@@ -10,6 +10,8 @@ import { CreateEmployeeUseCase } from '../../application/use-case/create-employe
 import { CreateEmployeeInput } from '../../application/dto/create-employee.dto';
 import { UpdateEmployeeUseCase } from '../../application/use-case/update-employee.use-case';
 import { DeleteEmployeeUseCase } from '../../application/use-case/delete-employee.use-case';
+import { TerminateEmployeeUseCase } from '../../application/use-case/terminate-employee.use-case';
+import { TerminateEmployeeInput } from '../../application/dto/terminate-employee.dto';
 
 export class EmployeeController {
   constructor(
@@ -18,6 +20,7 @@ export class EmployeeController {
     private readonly createEmployee: CreateEmployeeUseCase,
     private readonly updateEmployee: UpdateEmployeeUseCase,
     private readonly softDeleteEmployee: DeleteEmployeeUseCase,
+    private readonly terminateEmployee: TerminateEmployeeUseCase,
   ) {}
 
   public getById = catchError(async (req: Request, res: Response) => {
@@ -27,6 +30,20 @@ export class EmployeeController {
       permissions,
     });
     return ApiResponse.success(res, output);
+  });
+
+  public terminate = catchError(async (req: Request, res: Response) => {
+    const { userId, permissions } = getAuth(req);
+    const result = await this.terminateEmployee.execute(
+      String(req.params.id),
+      req.body as TerminateEmployeeInput,
+      { userId, permissions },
+    );
+    return ApiResponse.success(
+      res,
+      result,
+      'Se registro el cese del colaborador correctamente',
+    );
   });
 
   public getEmployees = catchError(async (req: Request, res: Response) => {

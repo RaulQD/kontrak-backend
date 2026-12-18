@@ -24,6 +24,7 @@ import {
   DuplicateEmployeeCodeError,
   EmployeeNotFoundError,
   DuplicateEmailError,
+  EmployeeAlreadyTerminatedError,
 } from '../../../domain/errors/employee.error';
 import { buildFullName } from '../../../domain/full-name';
 
@@ -41,6 +42,7 @@ export type EmployeeRef = {
 
 export class PrismaEmployeeRepository implements IEmployeeRepository {
   constructor(private readonly prisma: PrismaClient) {}
+
   async findByCorporateEmail(corporateEmail: string): Promise<Employee | null> {
     return this.findOne({
       corporateEmail: corporateEmail.trim().toLowerCase(),
@@ -104,6 +106,26 @@ export class PrismaEmployeeRepository implements IEmployeeRepository {
       });
     } catch (error) {
       if (isRecordNotFound(error)) throw new EmployeeNotFoundError(id);
+      throw error;
+    }
+  }
+  async terminate(employee: Employee, audit: AuditEntry): Promise<void> {
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.employee.update({
+          where: {
+            id: employee.id,
+            deletedAt: null,
+            status: { not: 'CESADO' },
+          },
+          data: EmployeeMapper.toTerminationData(employee),
+        });
+        await writeAudit(tx, audit);
+      });
+    } catch (error) {
+      if (isRecordNotFound(error)) {
+        throw new EmployeeAlreadyTerminatedError(null);
+      }
       throw error;
     }
   }

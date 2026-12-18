@@ -21,6 +21,7 @@ export const PUBLIC_SELECT = {
   hireDate: true,
   terminationDate: true,
   status: true,
+  terminationReason: true,
   photoUrl: true,
   branchId: true,
   positionId: true,
@@ -30,10 +31,12 @@ export const PUBLIC_SELECT = {
   deletedAt: true,
 } as const satisfies Prisma.EmployeeSelect;
 
-// Solo se piden si el actor tiene colaborador:leer_sensible (D2 de docs/scrum/04).
+// Solo se piden si el actor tiene colaborador:leer_sensible (D2 de docs/scrum/04
+// y D13 de US-022).
 export const SENSITIVE_SELECT = {
   hasChildrenUnder18: true,
   essaludLifeInsurance: true,
+  terminationReasonDetail: true,
 } as const satisfies Prisma.EmployeeSelect;
 
 export const FULL_SELECT = {

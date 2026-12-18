@@ -33,6 +33,7 @@ const makeView = (
   hireDate: new Date('2026-08-01'),
   terminationDate: null,
   status: 'ACTIVO',
+  terminationReason: null,
   photoUrl: null,
   branchId: null,
   positionId: null,
@@ -87,7 +88,11 @@ describe('ListEmployeesUseCase', () => {
   });
 
   it('con colaborador:leer_sensible pide y devuelve las claves en cada elemento', async () => {
-    const sensitive = { hasChildrenUnder18: true, essaludLifeInsurance: false };
+    const sensitive = {
+      hasChildrenUnder18: true,
+      essaludLifeInsurance: false,
+      terminationReasonDetail: null,
+    };
     const { repository, list } = makeRepository({
       items: [makeView('a', sensitive)],
       total: 1,

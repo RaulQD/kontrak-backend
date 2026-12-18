@@ -61,5 +61,13 @@ export const userSessionsRouter = UserSessionsRouter(
   userSessionsController,
   authenticate,
 );
+/**
+ * Para employees (US-022, D6): ¿qué colaborador es este usuario? Cumple
+ * IActorEmployeeReader por tipado estructural. auth no importa employees:
+ * employees ya importa auth, y se formaría un ciclo.
+ */
+export const userEmployeeLinks = {
+  findEmployeeIdOfUser: (userId: string) => useRepo.findEmployeeId(userId),
+};
 export { requirePermission } from './presentation/middlewares/require-permission.middleware';
 export { getAuth } from './presentation/middlewares/get-auth';

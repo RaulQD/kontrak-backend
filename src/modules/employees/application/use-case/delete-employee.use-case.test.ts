@@ -63,6 +63,7 @@ const makeRepository = (
   create: vi.fn(),
   update: vi.fn(),
   softDelete: vi.fn().mockResolvedValue(undefined),
+  terminate: vi.fn(),
   hasContracts: vi.fn().mockResolvedValue(opts.contracts ?? false),
 });
 

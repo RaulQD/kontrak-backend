@@ -26,6 +26,7 @@ const makeRow = (over: Partial<EmployeeRow> = {}): EmployeeRow => ({
   hireDate: new Date('2026-08-17'),
   terminationDate: null,
   status: 'ACTIVO',
+  terminationReason: null,
   photoUrl: null,
   branchId: null,
   positionId: null,
@@ -57,6 +58,16 @@ describe('EmployeeMapper.toView', () => {
 
     expect(view.hasChildrenUnder18).toBe(false);
     expect(view.essaludLifeInsurance).toBe(true);
+  });
+
+  it('el detalle del cese es sensible: sin la columna, la vista no tiene la clave (US-022, D13)', () => {
+    expect(EmployeeMapper.toView(makeRow())).not.toHaveProperty(
+      'terminationReasonDetail',
+    );
+    expect(
+      EmployeeMapper.toView(makeRow({ terminationReasonDetail: null }))
+        .terminationReasonDetail,
+    ).toBeNull();
   });
 
   it('no agrega fullName: la vista no arrastra el string | null de la columna', () => {
@@ -114,6 +125,8 @@ const COLUMNAS_ESCRITAS = [
   'hireDate',
   'terminationDate',
   'status',
+  'terminationReason',
+  'terminationReasonDetail',
   'hasChildrenUnder18',
   'essaludLifeInsurance',
   'photoUrl',
@@ -154,6 +167,8 @@ describe('EmployeeMapper.toPersistence', () => {
       id: ID,
       status: 'ACTIVO',
       terminationDate: null,
+      terminationReason: null,
+      terminationReasonDetail: null,
       createdAt: CREATED_AT,
       deletedAt: null,
     });
@@ -165,6 +180,7 @@ describe('EmployeeMapper.toEntity', () => {
     ...makeRow(),
     hasChildrenUnder18: true,
     essaludLifeInsurance: false,
+    terminationReasonDetail: null,
     ...over,
   });
 
@@ -191,6 +207,32 @@ describe('EmployeeMapper.toEntity', () => {
     expect(data).toEqual(columnas);
   });
 });
+describe('EmployeeMapper.toTerminationData (US-022)', () => {
+  it('escribe solo estado, fecha y motivo', () => {
+    const row = {
+      ...makeRow(),
+      hasChildrenUnder18: false,
+      essaludLifeInsurance: false,
+      terminationReasonDetail: null,
+    };
+    const cesado = EmployeeMapper.toEntity(row).terminate(
+      {
+        date: new Date('2026-12-15T00:00:00.000Z'),
+        reason: 'DESPIDO',
+        reasonDetail: 'Faltas reiteradas',
+      },
+      new Date('2026-12-16T00:00:00.000Z'),
+    );
+
+    expect(EmployeeMapper.toTerminationData(cesado)).toEqual({
+      status: 'CESADO',
+      terminationDate: new Date('2026-12-15T00:00:00.000Z'),
+      terminationReason: 'DESPIDO',
+      terminationReasonDetail: 'Faltas reiteradas',
+    });
+  });
+});
+
 describe('EmployeeMapper.toUpdateData', () => {
   it('escribe el correo en corporateEmail, no en email (US-020c)', () => {
     expect(
@@ -222,6 +264,7 @@ describe('EmployeeMapper: asignación vigente (TASK-09)', () => {
     ...makeRow(ASIGNACION),
     hasChildrenUnder18: false,
     essaludLifeInsurance: false,
+    terminationReasonDetail: null,
   });
 
   it('toView copia los tres ids de la fila', () => {

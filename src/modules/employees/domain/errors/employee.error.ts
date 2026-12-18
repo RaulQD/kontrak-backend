@@ -48,6 +48,31 @@ export class TerminationNotAllowedError extends ForbiddenError {
     super(message);
   }
 }
+/** US-022, D5: no se cesa dos veces; se perderían la fecha y el motivo originales. */
+export class EmployeeAlreadyTerminatedError extends ConflictError {
+  constructor(terminationDate: Date | null) {
+    super(
+      terminationDate === null
+        ? 'El colaborador ya está cesado'
+        : `El colaborador ya está cesado desde el ${terminationDate.toISOString().slice(0, 10)}`,
+    );
+  }
+}
+
+/** US-022, D4: el cese se registra el mismo día o después, no por adelantado. */
+export class FutureTerminationDateError extends ValidationError {
+  constructor() {
+    super('La fecha de cese no puede ser posterior a hoy');
+  }
+}
+
+/** US-022, D6: quien se va no registra su propia salida. */
+export class SelfTerminationError extends ForbiddenError {
+  constructor() {
+    super('No puedes registrar tu propio cese');
+  }
+}
+
 export class SensitiveFieldsForbiddenError extends ForbiddenError {
   constructor(fields: readonly string[]) {
     super(`No tiene permiso para registrar ${fields.join(', ')}`);

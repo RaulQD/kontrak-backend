@@ -3675,7 +3675,7 @@
                   "  pm.test('responde 403', () => pm.response.to.have.status(403));",
                   "  pm.test('code y mensaje', () => {",
                   "    pm.expect(pm.response.json().code).to.eql('FORBIDDEN');",
-                  "    pm.expect(pm.response.json().message).to.eql('El cese se registra con su propio proceso (US-022)');",
+                  "    pm.expect(pm.response.json().message).to.eql('El estado y los datos del cese no se editan en la ficha: el cese se registra aparte');",
                   "  });",
                   "}"
                 ]
@@ -3724,7 +3724,7 @@
                   "  pm.test('responde 403', () => pm.response.to.have.status(403));",
                   "  pm.test('code y mensaje', () => {",
                   "    pm.expect(pm.response.json().code).to.eql('FORBIDDEN');",
-                  "    pm.expect(pm.response.json().message).to.eql('El cese se registra con su propio proceso (US-022)');",
+                  "    pm.expect(pm.response.json().message).to.eql('El estado y los datos del cese no se editan en la ficha: el cese se registra aparte');",
                   "  });",
                   "}"
                 ]

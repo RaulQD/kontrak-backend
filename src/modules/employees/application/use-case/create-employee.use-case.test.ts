@@ -79,6 +79,7 @@ const makeRepository = (
     findViewById: vi.fn(async () => (saved ? toView(saved) : null)),
     update: vi.fn(),
     softDelete: vi.fn(),
+    terminate: vi.fn(),
     hasContracts: vi.fn(),
   };
   return repository;

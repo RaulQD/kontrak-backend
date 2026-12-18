@@ -127,6 +127,24 @@ enum EmployeeStatus {
   @@map("employee_status")
 }
 
+/// Motivo del cese (US-022, D2): las causas del artículo 16 de la LPCL
+/// (D.S. 003-97-TR). La equivalencia con la Tabla 17 de SUNAT (T-Registro) se
+/// resuelve al exportar, no aquí.
+enum TerminationReason {
+  FALLECIMIENTO
+  RENUNCIA
+  TERMINO_CONTRATO_MODAL // plazo vencido, fin de la obra o del servicio, condición resolutoria
+  MUTUO_DISENSO
+  INVALIDEZ_ABSOLUTA_PERMANENTE
+  JUBILACION
+  DESPIDO
+  CAUSA_OBJETIVA
+  NO_SUPERO_PERIODO_PRUEBA
+  OTRO // exige termination_reason_detail
+
+  @@map("termination_reason")
+}
+
 enum SexType {
   MASCULINO
   FEMENINO
@@ -146,35 +164,39 @@ enum MaritalStatus {
 
 /// Ficha maestra del trabajador. Ver docs/plan_sistema_rrhh_hris.md §5.
 model Employee {
-  id                   String         @id @default(uuid()) @db.Uuid
-  employeeCode         String?        @map("employee_code") @db.VarChar(20)
-  documentType         DocumentType   @default(DNI) @map("document_type")
-  documentNumber       String         @map("document_number") @db.VarChar(15)
-  firstNames           String         @map("first_names") @db.VarChar(100)
-  lastNameFather       String         @map("last_name_father") @db.VarChar(60)
-  lastNameMother       String         @map("last_name_mother") @db.VarChar(60)
-  fullName             String?        @default(dbgenerated()) @map("full_name") @db.VarChar(220)
-  sex                  SexType?       @map("sex")
-  birthDate            DateTime?      @map("birth_date") @db.Date
-  maritalStatus        MaritalStatus? @map("marital_status")
-  nationality          String?        @default("PERUANA") @map("nationality") @db.VarChar(40) // Nacionalidad del trabajador (por defecto: PERUANA)
-  corporateEmail       String         @map("corporate_email") @db.VarChar(150)
-  personalEmail        String?        @map("personal_email") @db.VarChar(150)
-  phone                String?        @db.VarChar(20)
-  address              String?        @db.VarChar(300)
-  ubigeoId             String?        @map("ubigeo_id") @db.Char(6)
-  hireDate             DateTime       @map("hire_date") @db.Date
-  terminationDate      DateTime?      @map("termination_date") @db.Date
-  status               EmployeeStatus @default(ACTIVO)
-  hasChildrenUnder18   Boolean        @default(false) @map("has_children_under_18")
-  essaludLifeInsurance Boolean        @default(false) @map("essalud_life_insurance")
-  photoUrl             String?        @map("photo_url") @db.VarChar(500)
-  createdAt            DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt            DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
-  deletedAt            DateTime?      @map("deleted_at") @db.Timestamptz(6)
-  divisionId           String?        @map("division_id") @db.Uuid
-  positionId           String?        @map("position_id") @db.Uuid
-  branchId             String?        @map("branch_id") @db.Uuid
+  id                      String             @id @default(uuid()) @db.Uuid
+  employeeCode            String?            @map("employee_code") @db.VarChar(20)
+  documentType            DocumentType       @default(DNI) @map("document_type")
+  documentNumber          String             @map("document_number") @db.VarChar(15)
+  firstNames              String             @map("first_names") @db.VarChar(100)
+  lastNameFather          String             @map("last_name_father") @db.VarChar(60)
+  lastNameMother          String             @map("last_name_mother") @db.VarChar(60)
+  fullName                String?            @default(dbgenerated()) @map("full_name") @db.VarChar(220)
+  sex                     SexType?           @map("sex")
+  birthDate               DateTime?          @map("birth_date") @db.Date
+  maritalStatus           MaritalStatus?     @map("marital_status")
+  nationality             String?            @default("PERUANA") @map("nationality") @db.VarChar(40) // Nacionalidad del trabajador (por defecto: PERUANA)
+  corporateEmail          String             @map("corporate_email") @db.VarChar(150)
+  personalEmail           String?            @map("personal_email") @db.VarChar(150)
+  phone                   String?            @db.VarChar(20)
+  address                 String?            @db.VarChar(300)
+  ubigeoId                String?            @map("ubigeo_id") @db.Char(6)
+  hireDate                DateTime           @map("hire_date") @db.Date
+  terminationDate         DateTime?          @map("termination_date") @db.Date
+  status                  EmployeeStatus     @default(ACTIVO)
+  // US-022: solo un CESADO tiene motivo, y el detalle exige motivo
+  // (ck_employees_termination_reason). Hay cesados sin motivo: los anteriores a US-022.
+  terminationReason       TerminationReason? @map("termination_reason")
+  terminationReasonDetail String?            @map("termination_reason_detail") @db.VarChar(300)
+  hasChildrenUnder18      Boolean            @default(false) @map("has_children_under_18")
+  essaludLifeInsurance    Boolean            @default(false) @map("essalud_life_insurance")
+  photoUrl                String?            @map("photo_url") @db.VarChar(500)
+  createdAt               DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt               DateTime?          @map("deleted_at") @db.Timestamptz(6)
+  divisionId              String?            @map("division_id") @db.Uuid
+  positionId              String?            @map("position_id") @db.Uuid
+  branchId                String?            @map("branch_id") @db.Uuid
 
   ubigeo           Ubigeo?    @relation(fields: [ubigeoId], references: [id])
   division         Division?  @relation("EmployeeDivision", fields: [divisionId], references: [id], onDelete: Restrict)

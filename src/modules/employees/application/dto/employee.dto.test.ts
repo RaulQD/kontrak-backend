@@ -28,6 +28,7 @@ const makeView = (over: Partial<EmployeeView> = {}): EmployeeView => ({
   hireDate: new Date('2026-08-01'),
   terminationDate: null,
   status: 'ACTIVO',
+  terminationReason: null,
   photoUrl: null,
   branchId: null,
   positionId: null,
@@ -38,7 +39,11 @@ const makeView = (over: Partial<EmployeeView> = {}): EmployeeView => ({
   ...over,
 });
 
-const SENSITIVE = { hasChildrenUnder18: true, essaludLifeInsurance: false };
+const SENSITIVE = {
+  hasChildrenUnder18: true,
+  essaludLifeInsurance: false,
+  terminationReasonDetail: 'Presentó su carta de renuncia',
+};
 
 describe('toEmployeeOutput', () => {
   it('formatea las columnas @db.Date como YYYY-MM-DD, sin correrse un día', () => {
@@ -87,12 +92,13 @@ describe('toEmployeeOutput', () => {
 
     expect(output).not.toHaveProperty('hasChildrenUnder18');
     expect(output).not.toHaveProperty('essaludLifeInsurance');
+    expect(output).not.toHaveProperty('terminationReasonDetail');
     expect(JSON.stringify(output)).not.toMatch(
-      /hasChildrenUnder18|essaludLifeInsurance/,
+      /hasChildrenUnder18|essaludLifeInsurance|terminationReasonDetail/,
     );
   });
 
-  it('con permiso incluye ambas claves con su valor, también false', () => {
+  it('con permiso incluye las claves sensibles con su valor, también false', () => {
     const output = toEmployeeOutput(
       makeView(SENSITIVE),
       true,
@@ -101,6 +107,20 @@ describe('toEmployeeOutput', () => {
 
     expect(output.hasChildrenUnder18).toBe(true);
     expect(output.essaludLifeInsurance).toBe(false);
+    expect(output.terminationReasonDetail).toBe(
+      'Presentó su carta de renuncia',
+    );
+  });
+
+  it('el motivo del cese sale sin permiso sensible; el detalle no (US-022, D13)', () => {
+    const output = toEmployeeOutput(
+      makeView({ ...SENSITIVE, terminationReason: 'RENUNCIA' }),
+      false,
+      NO_ASSIGNMENT_NAMES,
+    );
+
+    expect(output.terminationReason).toBe('RENUNCIA');
+    expect(output).not.toHaveProperty('terminationReasonDetail');
   });
 
   it('con permiso pero sin los campos en la vista falla, en vez de omitirlos en silencio', () => {
