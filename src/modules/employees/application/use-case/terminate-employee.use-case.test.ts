@@ -116,14 +116,16 @@ const makeUseCase = (
   const actorEmployees = {
     findEmployeeIdOfUser: vi.fn().mockResolvedValue(actorEmployeeId),
   };
+  const events = { publish: vi.fn().mockResolvedValue(undefined) };
   const useCase = new TerminateEmployeeUseCase(
     repository,
     makeOrganizationReader().reader,
     actorEmployees,
+    events,
     () => CONTEXT,
     () => NOW,
   );
-  return { useCase, repository, actorEmployees };
+  return { useCase, repository, actorEmployees, events };
 };
 
 describe('TerminateEmployeeUseCase (US-022)', () => {
@@ -192,7 +194,7 @@ describe('TerminateEmployeeUseCase (US-022)', () => {
   });
 
   it('«hoy» es el día de Lima: a las 23:30 del 16 no acepta el 17 (D4)', async () => {
-    const { useCase, repository } = makeUseCase();
+    const { useCase, repository, events } = makeUseCase();
 
     const error = await useCase
       .execute(
@@ -204,6 +206,7 @@ describe('TerminateEmployeeUseCase (US-022)', () => {
 
     expect(error).toBeInstanceOf(FutureTerminationDateError);
     expect(repository.terminate).not.toHaveBeenCalled();
+    expect(events.publish).not.toHaveBeenCalled();
   });
 
   it('404 si no existe o está anulado, sin preguntar a auth', async () => {
@@ -250,7 +253,7 @@ describe('TerminateEmployeeUseCase (US-022)', () => {
       },
       new Date('2026-12-01T00:00:00.000Z'),
     );
-    const { useCase, repository } = makeUseCase(
+    const { useCase, repository, events } = makeUseCase(
       makeRepository({ current: cesado }),
     );
 
@@ -261,5 +264,51 @@ describe('TerminateEmployeeUseCase (US-022)', () => {
       'El colaborador ya está cesado desde el 2026-11-30',
     );
     expect(repository.terminate).not.toHaveBeenCalled();
+    expect(events.publish).not.toHaveBeenCalled();
+  });
+
+  describe('EmployeeTerminated (PR 2, D10)', () => {
+    it('se publica una vez, cuando la transacción del cese ya terminó', async () => {
+      // La transacción queda «abierta» hasta que el test la suelta.
+      let commit!: () => void;
+      const repository = makeRepository();
+      repository.terminate.mockImplementationOnce(
+        () => new Promise<void>((resolve) => (commit = resolve)),
+      );
+      const { useCase, events } = makeUseCase(repository);
+
+      const pendiente = useCase.execute(ID, INPUT, ADMIN);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(repository.terminate).toHaveBeenCalledOnce();
+      expect(events.publish).not.toHaveBeenCalled();
+
+      commit();
+      await pendiente;
+      expect(events.publish).toHaveBeenCalledOnce();
+    });
+
+    it('lleva id, fecha sin hora, motivo y hora del cese, sin el detalle (D9)', async () => {
+      const { useCase, events } = makeUseCase();
+
+      await useCase.execute(ID, INPUT, ADMIN);
+
+      expect(events.publish).toHaveBeenCalledWith('EmployeeTerminated', {
+        employeeId: ID,
+        terminationDate: '2026-12-16',
+        reason: 'RENUNCIA',
+        occurredAt: NOW.toISOString(),
+      });
+    });
+
+    it('si el cese no se guarda, no se publica', async () => {
+      const repository = makeRepository();
+      repository.terminate.mockRejectedValueOnce(new Error('se cayó la base'));
+      const { useCase, events } = makeUseCase(repository);
+
+      await expect(useCase.execute(ID, INPUT, ADMIN)).rejects.toThrow(
+        'se cayó la base',
+      );
+      expect(events.publish).not.toHaveBeenCalled();
+    });
   });
 });

@@ -4,6 +4,7 @@ import {
   AuditEntry,
   AuditValues,
 } from '../../../../shared/audit/audit-entry';
+import type { IntegrationEventPublisher } from '../../../../shared/events/integration-events';
 import { todayInLima } from '../../../../shared/utils/lima-date';
 import { Employee } from '../../domain/entities/employee.entity';
 import {
@@ -32,6 +33,7 @@ export class TerminateEmployeeUseCase {
     private readonly employeeRepository: IEmployeeRepository,
     private readonly organizationReader: IOrganizationReader,
     private readonly actorEmployees: IActorEmployeeReader,
+    private readonly events: IntegrationEventPublisher,
     private readonly auditContext: AuditContextProvider,
     private readonly clock: () => Date = () => new Date(),
   ) {}
@@ -51,6 +53,7 @@ export class TerminateEmployeeUseCase {
     );
     if (actorEmployeeId === current.id) throw new SelfTerminationError();
 
+    const now = this.clock();
     // 3. Reglas del dominio: 409 si ya está cesado, 422 por fechas y motivo.
     const next = current.terminate(
       {
@@ -58,7 +61,7 @@ export class TerminateEmployeeUseCase {
         reason: input.reason,
         reasonDetail: input.reasonDetail ?? null,
       },
-      todayInLima(this.clock()),
+      todayInLima(now),
     );
 
     // 4. El cambio y su auditoría, en una transacción.
@@ -66,7 +69,15 @@ export class TerminateEmployeeUseCase {
       next,
       this.auditEntry(current, next),
     );
-    // PR 2: aquí, después del commit, se publica EmployeeTerminated (D10).
+
+    // 5. Después del commit (D10): si un consumidor falla, el cese se mantiene.
+    //    publish espera a los consumidores y nunca lanza.
+    await this.events.publish('EmployeeTerminated', {
+      employeeId: next.id,
+      terminationDate: input.terminationDate.toISOString().slice(0, 10),
+      reason: input.reason,
+      occurredAt: now.toISOString(),
+    });
 
     return this.readBack(id, actor);
   }
