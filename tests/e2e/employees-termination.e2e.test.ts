@@ -9,6 +9,7 @@ import { todayInLima } from '../../src/shared/utils/lima-date';
 import type { AuditEntry } from '../../src/shared/audit/audit-entry';
 import { PrismaEmployeeRepository } from '../../src/modules/employees/infrastructure/persistence/repository/employee.repository';
 import { EmployeeAlreadyTerminatedError } from '../../src/modules/employees/domain/errors/employee.error';
+import { PrismaDivisionRepository } from '../../src/modules/organization/divisions/infrastructure/persistence/repository/divisions.repository';
 import {
   borrarUsuarios,
   crearUsuarioConRol,
@@ -30,6 +31,8 @@ const EMAILS: Record<Rol, string> = {
  * colaboradores ajenos a su fixture.
  */
 const MARCA = 'E2E-CESE';
+// Las divisiones de este archivo (PR 3): código E2E-CESE-<n>.
+const DIVISION_PREFIX = 'E2E-CESE-';
 // DNIs 620000xx: no chocan con los otros e2e ni contienen "4050".
 let secuencia = 0;
 const nuevoDni = () => String(62000000 + ++secuencia);
@@ -98,7 +101,11 @@ describe('US-022: cese del colaborador', () => {
     });
 
   const borrarFilasDeEsteArchivo = async () => {
-    // Primero las cuentas: users.employee_id tiene FK RESTRICT.
+    // Primero lo que apunta a las fichas: divisions.manager_employee_id y
+    // users.employee_id tienen FK RESTRICT.
+    await prisma.division.deleteMany({
+      where: { code: { startsWith: DIVISION_PREFIX } },
+    });
     await prisma.user.updateMany({
       where: { employee: { lastNameFather: MARCA } },
       data: { employeeId: null },
@@ -580,6 +587,118 @@ describe('US-022: cese del colaborador', () => {
       },
       LENTO,
     );
+  });
+
+  describe('el jefe cesado: EmployeeTerminated → organization (PR 3, D12)', () => {
+    let n = 0;
+    const division = (
+      managerEmployeeId: string | null,
+      extra: { isActive?: boolean; deletedAt?: Date } = {},
+    ) =>
+      prisma.division.create({
+        data: {
+          code: `${DIVISION_PREFIX}${++n}`,
+          name: `División de prueba ${n}`,
+          managerEmployeeId,
+          ...extra,
+        },
+      });
+    const jefeDe = async (id: string) =>
+      (await prisma.division.findUniqueOrThrow({ where: { id } }))
+        .managerEmployeeId;
+
+    it('deja sin jefe a sus divisiones vigentes, también a las inactivas', async () => {
+      const jefe = await crear();
+      const activa = await division(jefe.id);
+      const inactiva = await division(jefe.id, { isActive: false });
+
+      await cesar(jefe.id, cuerpo()).expect(200);
+
+      expect(await jefeDe(activa.id)).toBeNull();
+      expect(await jefeDe(inactiva.id)).toBeNull();
+      const res = await request(app)
+        .get(`/api/organization/divisions/${activa.id}`)
+        .set(auth('HR_ADMIN'))
+        .expect(200);
+      expect(res.body.data.manager).toBeNull();
+    });
+
+    it('una división anulada conserva su jefe: es historia', async () => {
+      const jefe = await crear();
+      const anulada = await division(jefe.id, { deletedAt: new Date() });
+
+      await cesar(jefe.id, cuerpo()).expect(200);
+
+      expect(await jefeDe(anulada.id)).toBe(jefe.id);
+    });
+
+    it('las divisiones de otros jefes no se tocan', async () => {
+      const jefe = await crear();
+      const otroJefe = await crear();
+      await division(jefe.id);
+      const ajena = await division(otroJefe.id);
+
+      await cesar(jefe.id, cuerpo()).expect(200);
+
+      expect(await jefeDe(ajena.id)).toBe(otroJefe.id);
+    });
+
+    it('audita una fila por división, con el mismo correlationId y actor que el cese', async () => {
+      const jefe = await crear();
+      const una = await division(jefe.id);
+      const otra = await division(jefe.id);
+
+      const res = await cesar(jefe.id, cuerpo()).expect(200);
+
+      const filas = await auditoriaDe(res);
+      const deDivisiones = filas.filter((f) => f.entityType === 'divisions');
+      expect(deDivisiones.map((f) => f.entityId).sort()).toEqual(
+        [una.id, otra.id].sort(),
+      );
+      for (const fila of deDivisiones) {
+        expect(fila).toMatchObject({
+          action: 'UPDATE',
+          actorUserId: userIds.HR_ADMIN,
+          oldValues: { managerEmployeeId: jefe.id },
+          newValues: { managerEmployeeId: null },
+        });
+      }
+      expect(filas.filter((f) => f.entityType === 'employees')).toHaveLength(1);
+    });
+
+    it('si otra petición ya le puso otro jefe, esa división no cambia ni se audita', async () => {
+      // El consumidor lee las divisiones y luego escribe: en el medio, alguien
+      // pudo asignar otro jefe. Se reproduce llamando al repositorio con una
+      // lista vieja.
+      const jefe = await crear();
+      const nuevoJefe = await crear();
+      const reasignada = await division(jefe.id);
+      const repository = new PrismaDivisionRepository(prisma);
+      const listaVieja = await repository.findManagedBy(jefe.id);
+      await prisma.division.update({
+        where: { id: reasignada.id },
+        data: { managerEmployeeId: nuevoJefe.id },
+      });
+      const correlationId = randomUUID();
+
+      const cambiadas = await repository.clearManager(
+        jefe.id,
+        listaVieja.map((d) => ({
+          actorUserId: userIds.HR_ADMIN,
+          ipAddress: null,
+          correlationId,
+          action: 'UPDATE' as const,
+          entityType: 'divisions',
+          entityId: d.id,
+          oldValues: { managerEmployeeId: jefe.id },
+          newValues: { managerEmployeeId: null },
+        })),
+      );
+
+      expect(cambiadas).toBe(0);
+      expect(await jefeDe(reasignada.id)).toBe(nuevoJefe.id);
+      expect(await prisma.auditLog.count({ where: { correlationId } })).toBe(0);
+    });
   });
 
   describe('el PATCH no cesa (D15)', () => {

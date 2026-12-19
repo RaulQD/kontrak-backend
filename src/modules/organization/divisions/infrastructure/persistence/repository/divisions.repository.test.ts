@@ -50,3 +50,68 @@ describe('PrismaDivisionRepository.softDelete', () => {
     await expect(repository.softDelete(ID, NOW, AUDIT)).rejects.toBe(caida);
   });
 });
+
+describe('PrismaDivisionRepository.clearManager (US-022, D12)', () => {
+  const MANAGER = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
+  const OTRA = 'e1f2a3b4-c5d6-4e7f-9a0b-1c2d3e4f5a6b';
+  const auditDe = (entityId: string): AuditEntry => ({
+    ...AUDIT,
+    action: 'UPDATE',
+    entityId,
+    oldValues: { managerEmployeeId: MANAGER },
+    newValues: { managerEmployeeId: null },
+  });
+
+  /** Una transacción falsa: `counts` es lo que devuelve cada updateMany. */
+  const prismaCon = (counts: number[]) => {
+    const tx = {
+      division: {
+        updateMany: vi
+          .fn()
+          .mockImplementation(async () => ({ count: counts.shift() ?? 0 })),
+      },
+      auditLog: { create: vi.fn().mockResolvedValue(undefined) },
+    };
+    const prisma = {
+      $transaction: vi.fn(async (fn: (t: typeof tx) => Promise<unknown>) =>
+        fn(tx),
+      ),
+    } as unknown as PrismaClient;
+    return { prisma, tx };
+  };
+
+  it('solo cambia y audita las divisiones que este colaborador todavía dirige', async () => {
+    // La segunda ya tiene otro jefe: otra petición se lo cambió en el medio.
+    const { prisma, tx } = prismaCon([1, 0]);
+    const repository = new PrismaDivisionRepository(prisma);
+
+    const cambiadas = await repository.clearManager(MANAGER, [
+      auditDe(ID),
+      auditDe(OTRA),
+    ]);
+
+    expect(cambiadas).toBe(1);
+    expect(tx.division.updateMany).toHaveBeenNthCalledWith(1, {
+      where: { id: ID, managerEmployeeId: MANAGER, deletedAt: null },
+      data: { managerEmployeeId: null },
+    });
+    expect(tx.auditLog.create).toHaveBeenCalledOnce();
+    expect(tx.auditLog.create.mock.calls[0]?.[0]).toMatchObject({
+      data: { entityId: ID, action: 'UPDATE' },
+    });
+  });
+
+  it('cambia todas en una sola transacción y devuelve cuántas cambió', async () => {
+    const { prisma, tx } = prismaCon([1, 1]);
+    const repository = new PrismaDivisionRepository(prisma);
+
+    const cambiadas = await repository.clearManager(MANAGER, [
+      auditDe(ID),
+      auditDe(OTRA),
+    ]);
+
+    expect(cambiadas).toBe(2);
+    expect(prisma.$transaction).toHaveBeenCalledOnce();
+    expect(tx.auditLog.create).toHaveBeenCalledTimes(2);
+  });
+});

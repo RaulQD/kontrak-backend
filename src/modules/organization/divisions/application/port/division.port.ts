@@ -1,6 +1,6 @@
 import { AuditEntry } from '../../../../../shared/audit/audit-entry';
 import { Division } from '../../domain/entities/division.entity';
-
+import type { UnitRef } from '../../../unit-ref';
 export type DivisionFilters = { page: number; limit: number; search?: string };
 
 export interface Page<T> {
@@ -20,6 +20,12 @@ export interface IDivisionRepository {
   update(division: Division, audit: AuditEntry): Promise<Division>;
   softDelete(id: string, deletedAt: Date, audit: AuditEntry): Promise<void>;
   isInUse(id: string): Promise<boolean>;
+  /** Las divisiones no anuladas que dirige el colaborador (US-034 y US-022). */
+  findManagedBy(employeeId: string): Promise<UnitRef[]>;
+  clearManager(
+    employeeId: string,
+    audits: readonly AuditEntry[],
+  ): Promise<number>;
 }
 
 /** Un colaborador como lo necesita organization: para validar y nombrar al jefe. */
