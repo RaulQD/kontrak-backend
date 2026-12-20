@@ -37,6 +37,8 @@ import { ListDivisionsUseCase } from './divisions/application/use-case/list-divi
 import { UpdateDivisionUseCase } from './divisions/application/use-case/update-division.use-case';
 import { DivisionController } from './divisions/presentation/controller/divison.controller';
 import { DivisionRouter } from './divisions/presentation/routes/division.routes';
+import { ClearTerminatedManagerUseCase } from './divisions/application/use-case/clear-terminated-manager.use-case';
+import type { EmployeeTerminated } from '../../shared/events/integration-events';
 import type { UnitRef } from './unit-ref';
 import { IBranchEmployeesReader } from './branches/application/port/branch.port';
 import { IPositionEmployeesReader } from './positions/application/port/position.port';
@@ -183,6 +185,23 @@ export const organizationUnits = {
   ): Promise<UnitRef[]> => unitReaders[kind].findRefs(ids),
   findDivisionsManagedBy: (employeeId: string): Promise<UnitRef[]> =>
     divisionRepository.findManagedBy(employeeId),
+};
+
+// US-022 (D12): solo necesita el repositorio de divisiones, así que se arma
+// aquí y no dentro de buildOrganizationRouter.
+const clearTerminatedManager = new ClearTerminatedManagerUseCase(
+  divisionRepository,
+  currentAuditContext,
+);
+
+/**
+ * Los consumidores de eventos de organization (US-022). Los suscribe app.ts
+ * al bus de la app: organization no conoce a quien publica.
+ */
+export const organizationEventHandlers = {
+  /** D12: el cesado deja de ser jefe de sus divisiones vigentes. */
+  onEmployeeTerminated: (event: EmployeeTerminated): Promise<void> =>
+    clearTerminatedManager.execute(event.employeeId),
 };
 
 /** Catálogo de ubigeo para otros módulos (US-029, D11). */

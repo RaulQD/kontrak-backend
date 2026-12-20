@@ -129,8 +129,9 @@ export class PrismaDivisionRepository implements IDivisionRepository {
     return contract !== null || position !== null;
   }
   /**
-   * Para employees: las divisiones vigentes que dirige un colaborador (D9).
-   * Una división anulada no cuenta. También la usará US-008b.
+   * Las divisiones vigentes que dirige un colaborador. Una división anulada
+   * no cuenta. La usan employees al anular (D9 de US-034) y el consumidor del
+   * cese (US-022); también la usará US-008b.
    */
   async findManagedBy(employeeId: string): Promise<UnitRef[]> {
     const rows = await this.prisma.division.findMany({
@@ -144,6 +145,32 @@ export class PrismaDivisionRepository implements IDivisionRepository {
       isActive,
       annulled: deletedAt !== null,
     }));
+  }
+
+  async clearManager(
+    employeeId: string,
+    audits: readonly AuditEntry[],
+  ): Promise<number> {
+    return this.prisma.$transaction(async (tx) => {
+      let cleared = 0;
+      for (const audit of audits) {
+        // El filtro por jefe cubre la carrera: si otra petición ya le puso
+        // otro jefe, count es 0, la división no cambia y no se audita.
+        const { count } = await tx.division.updateMany({
+          where: {
+            id: audit.entityId,
+            managerEmployeeId: employeeId,
+            deletedAt: null,
+          },
+          data: { managerEmployeeId: null },
+        });
+        if (count === 1) {
+          await writeAudit(tx, audit);
+          cleared += 1;
+        }
+      }
+      return cleared;
+    });
   }
 
   async findRefs(ids: readonly string[]): Promise<UnitRef[]> {

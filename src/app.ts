@@ -11,7 +11,10 @@ import {
   userSessionsRouter,
 } from './modules/auth';
 import { buildEmployeesRouter, employeeAssignments } from './modules/employees';
-import { buildOrganizationRouter } from './modules/organization';
+import {
+  buildOrganizationRouter,
+  organizationEventHandlers,
+} from './modules/organization';
 import type { IntegrationEvents } from './shared/events/integration-events';
 import { logger } from './shared/utils/logger';
 
@@ -26,6 +29,11 @@ export const buildApp = (): Express => {
     'EmployeeTerminated',
     'auth.deactivateEmployeeUser',
     authEventHandlers.onEmployeeTerminated,
+  );
+  events.subscribe(
+    'EmployeeTerminated',
+    'organization.clearTerminatedManager',
+    organizationEventHandlers.onEmployeeTerminated,
   );
 
   return createApp({

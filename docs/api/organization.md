@@ -790,7 +790,7 @@ Las áreas de la empresa (`ESTACIONAMIENTOS`, `VALET`, `ADM`…), cada una con u
 - **La respuesta trae al jefe con su nombre**: `manager` con `id` y `fullName`, o `null`. No repite `managerEmployeeId`, que solo se usa para enviar.
 - **Anular es un soft delete**, y responde 409 si la división está en uso: algún contrato la usa (en cualquier estado), algún colaborador vigente o cesado la tiene asignada, o algún puesto no anulado pertenece a ella. Los colaboradores y puestos anulados no cuentan. Una división con jefe y sin uso sí se anula.
 - **No se puede anular a un colaborador que es jefe** de una división vigente: `DELETE /api/employees/:id` responde 409 (ver `docs/api/employees.md`). Primero hay que cambiar o quitar el jefe.
-- **El jefe cesado:** cuando exista el cese (US-022), la división quedará sin jefe automáticamente, con su fila de auditoría.
+- **El jefe cesado (US-022):** cuando se registra el cese de un colaborador (`POST /api/employees/:id/termination`), las divisiones no anuladas que dirigía, activas o inactivas, quedan sin jefe (`manager: null`) en la misma petición, cada una con su fila de auditoría. El cese no se bloquea por eso, como sí la anulación: el colaborador dejó de trabajar y hay que registrarlo. Las divisiones anuladas conservan su jefe. Si ya hay reemplazo, conviene asignar primero al jefe nuevo con `PATCH` y después registrar el cese, para que la división nunca quede sin jefe. Una división tiene un solo jefe a la vez (P-11 de `docs/preguntas-rrhh.md`).
 - **No se acepta** `isActive` (activar y desactivar es US-038): enviarlo responde 422.
 - **El seed solo crea** `ESTACIONAMIENTOS`: volver a correrlo no pisa lo que se editó por la API.
 
@@ -1019,6 +1019,18 @@ El jefe se guarda por id, no por nombre. Quitarlo deja:
 
 Un `PATCH` sin cambios, un 409 o un 422 no escriben auditoría.
 
+**Por el cese de su jefe (US-022)**, cada división que queda sin jefe escribe una fila `UPDATE` con solo el jefe, y con el mismo actor y el mismo `correlationId` que el cese del colaborador:
+
+```json
+{
+  "action": "UPDATE",
+  "oldValues": { "managerEmployeeId": "8d69a270-5750-44fc-ac4f-1dc865addea3" },
+  "newValues": { "managerEmployeeId": null }
+}
+```
+
+Si otra petición le cambió el jefe a la división un instante antes, esa división no se toca y no escribe fila.
+
 ---
 
 ## Recuperar registros anulados
@@ -1097,6 +1109,7 @@ Desde TASK-09, `index.ts` exporta además:
 | `ubigeoExists(id)` | Si un código de distrito existe en el catálogo | `employees`, para validar `ubigeoId` |
 | `buildOrganizationRouter({ employeeUsage })` | Arma el router de `/api/organization` | `src/app.ts` |
 | `organizationUnits.findDivisionsManagedBy(employeeId)` (US-034) | Las divisiones vigentes que dirige un colaborador, con `name`. Las anuladas no cuentan | `employees`, para no anular a un jefe; también lo usará US-008b para el alcance del jefe |
+| `organizationEventHandlers.onEmployeeTerminated(event)` (US-022) | Consumidor de `EmployeeTerminated`: deja sin jefe las divisiones vigentes del cesado | `src/app.ts`, que lo suscribe al bus como `organization.clearTerminatedManager` (ver `docs/api/events.md`) |
 
 **Lo que `organization` lee de los colaboradores.** `organization` no lee la tabla `employees`, que es de otro módulo: declara sus puertos y `src/app.ts` le inyecta `employeeAssignments`, que exporta `employees`. Por eso el router es una fábrica y no una constante. `organization` nunca importa `employees`; la dependencia va solo de `employees` a `organization`, sin ciclo.
 
@@ -1108,6 +1121,8 @@ Desde TASK-09, `index.ts` exporta además:
 
 Los puestos leen las divisiones con su propio puerto, `IPositionDivisionReader`, que cumple `PrismaDivisionRepository`. Las dos tablas son del mismo módulo, así que se conectan dentro de `organization/index.ts`.
 
+`findManagedBy` y `clearManager` están en `IDivisionRepository` (el puerto de las divisiones) porque los usa un caso de uso del propio módulo, `ClearTerminatedManagerUseCase`. `organization` no conoce a `employees` ni al bus: recibe el evento como un tipo de `shared/events`.
+
 ## Pruebas
 
 - **Unitarias**:
@@ -1116,6 +1131,7 @@ Los puestos leen las divisiones con su propio puerto, `IPositionDivisionReader`,
   - `src/modules/organization/ubigeo/**/*.test.ts`: el orden en español y los tres casos de uso, incluidos los dos 404.
   - `src/modules/organization/positions/**/*.test.ts`: la entidad (normalización del nombre, código igual al del seed, sueldos y rango en un `PATCH` parcial, la división en minúsculas) y los cinco casos de uso, con los fakes de `tests/helpers/position-fakes.ts`. La anulación prueba los contratos, los colaboradores (TASK-09) y que con contratos ya no consulta los colaboradores. La división (US-034): los tres 422, que solo se valida si cambia y una sola consulta para nombrar las de una página.
   - `src/modules/organization/divisions/**/*.test.ts` (US-034): la entidad (normalización, invariantes, `withPatch`), los cinco casos de uso con los fakes de `tests/helpers/division-fakes.ts` (el jefe solo se valida si cambia, una sola consulta para los jefes de una página, la anulación sin consultar colaboradores si ya está en uso) y el repositorio, que relanza cualquier error que no sea P2025.
+  - El jefe cesado (US-022): `clear-terminated-manager.use-case.test.ts` (una fila de auditoría por división, y nada si no dirigía ninguna) y `divisions.repository.test.ts` (`clearManager` cambia todas en una transacción, devuelve cuántas cambió y no audita la que ya tenía otro jefe).
 - **e2e**:
   - `tests/e2e/employer-table.e2e.test.ts`: la base rechaza una segunda fila de empleador.
   - `tests/e2e/organization.e2e.test.ts`: permisos, 422, auditoría y `PUT` sin cambios del empleador.
@@ -1128,6 +1144,7 @@ Los puestos leen las divisiones con su propio puerto, `IPositionDivisionReader`,
   - `tests/e2e/organization-divisions.e2e.test.ts` (US-034): la matriz de permisos, alta con y sin jefe, los 409 por código vigente o anulado, los 422 del jefe (inexistente, anulado, cesado, de vacaciones) y del schema, listado y detalle con el nombre del jefe, y la edición (cambiar y quitar el jefe, sin cambios no escribe, un jefe que dejó de estar `ACTIVO` no bloquea).
   - `tests/e2e/organization-divisions-in-use.e2e.test.ts` (US-034): la anulación con su auditoría, los 409 por contrato, colaborador vigente o cesado y puesto, lo que no bloquea, y el 409 al anular a un colaborador que es jefe.
   - `tests/e2e/organization-positions-division.e2e.test.ts` (US-034): puestos con división (alta, 422, edición, filtro, detalle) y la división con un puesto que no se puede anular.
+  - `tests/e2e/employees-termination.e2e.test.ts` (US-022): al cesar a un jefe, sus divisiones vigentes (también la inactiva) quedan sin jefe, con una fila de auditoría por división con el actor y el `correlationId` del cese; la anulada conserva su jefe, las de otro jefe no cambian, y la que otra petición ya reasignó no se toca.
 - **Postman** (`docs/postman/Kontrak-API.postman_collection.json`): ejecuta antes la carpeta `1. Auth`.
   - `9. Organización · empleador (US-031)`: el primer request guarda los datos y el último los restaura.
   - `10. Organización · sedes (US-033)`: crea sedes con códigos únicos por corrida y al final las anula.
@@ -1135,3 +1152,4 @@ Los puestos leen las divisiones con su propio puerto, `IPositionDivisionReader`,
   - `12. Organización · puestos (US-035)`: crea puestos con nombres únicos por corrida y al final los anula.
   - `13. Colaboradores · asignación (TASK-09)`: crea sedes, puestos y colaboradores asignados, prueba los 409 por sedes y puestos en uso, y al final lo anula todo.
   - `14. Organización · divisiones (US-034)`: crea dos colaboradores y dos divisiones con códigos únicos por corrida, prueba el jefe, los 403, 409 y 422, un puesto con división, la anulación bloqueada por ese puesto y el 409 al anular a un jefe, y al final lo anula todo.
+  - `15. Colaboradores · cese (US-022)`: además del cese, cesa al jefe de una división creada en la corrida, comprueba que queda sin jefe y que el cesado ya no se puede asignar como jefe (422), y al final lo anula todo.

@@ -29,8 +29,8 @@ export type TerminationReason = (typeof TERMINATION_REASONS)[number];
  * texto: Object.freeze no congela un Date, y una fecha sin hora guardada como
  * Date se corre un día al mostrarla en Lima. Sin el detalle del motivo (D9).
  *
- * Consumidores: auth (desactiva la cuenta y revoca las sesiones) y, desde el
- * PR 3, organization (quita al cesado como jefe de sus divisiones).
+ * Consumidores (se suscriben en app.ts): auth desactiva la cuenta y revoca las
+ * sesiones; organization quita al cesado como jefe de sus divisiones.
  */
 export type EmployeeTerminated = {
   readonly employeeId: string;
@@ -39,17 +39,6 @@ export type EmployeeTerminated = {
   readonly occurredAt: string; // ISO con hora
 };
 
-/**
- * Lo que ve quien publica (los casos de uso), como AuditContextProvider para
- * la auditoría: el tipo vive en shared y lo implementa el bus de
- * platform/events, que se crea en app.ts.
- */
-export interface IntegrationEventPublisher {
-  publish<K extends keyof IntegrationEvents>(
-    name: K,
-    payload: IntegrationEvents[K],
-  ): Promise<void>;
-}
 /** Todos los eventos entre módulos: nombre → payload. Uno nuevo se agrega aquí. */
 export type IntegrationEvents = {
   EmployeeTerminated: EmployeeTerminated;
