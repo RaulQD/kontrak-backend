@@ -1,6 +1,6 @@
 # API de colaboradores (`/api/employees`)
 
-Módulo `modules/employees`. La lectura es US-020a y la escritura US-020b; las decisiones D1–D6 están en `docs/scrum/04-us-020-maestro-empleados.md`. La asignación de sede, puesto y división es TASK-09.
+Módulo `modules/employees`. La lectura es US-020a y la escritura US-020b; las decisiones D1–D6 están en `docs/scrum/04-us-020-maestro-empleados.md`. La asignación de sede, puesto y división es TASK-09, y el cese es US-022.
 
 Todas las rutas exigen `Authorization: Bearer <accessToken>` (se obtiene con `POST /api/auth/login`).
 
@@ -13,6 +13,7 @@ Todas las rutas exigen `Authorization: Bearer <accessToken>` (se obtiene con `PO
 | `POST /api/employees` | `colaborador:crear` | 201 | 401 · 403 · 409 · 422 |
 | `PATCH /api/employees/:id` | `colaborador:editar` | 200 | 401 · 403 · 404 · 409 · 422 |
 | `DELETE /api/employees/:id` | `colaborador:cesar` | 200 | 401 · 403 · 404 · 409 · 422 |
+| `POST /api/employees/:id/termination` | `colaborador:cesar` | 200 | 401 · 403 · 404 · 409 · 422 |
 
 Qué puede hacer cada rol del seed:
 
@@ -23,6 +24,7 @@ Qué puede hacer cada rol del seed:
 | Dar de alta | ✓ | ✓ | — | — | — |
 | Editar | ✓ | ✓ | ✓ (sin campos sensibles) | — | — |
 | Anular | ✓ | ✓ | — | — | — |
+| Registrar el cese | ✓ | ✓ | — | — | — |
 
 ## Formato de las respuestas
 
@@ -43,10 +45,10 @@ El listado agrega `pagination`, y la anulación responde sin `data`.
 | HTTP | `code` | Cuándo |
 | --- | --- | --- |
 | 401 | `UNAUTHORIZED` | Sin token, token vencido, revocado o de un usuario desactivado |
-| 403 | `FORBIDDEN` | Falta el permiso de la ruta, se intenta un cese por PATCH o se escribe un campo sensible sin `colaborador:leer_sensible` |
+| 403 | `FORBIDDEN` | Falta el permiso de la ruta, se intenta un cese por PATCH, se escribe un campo sensible sin `colaborador:leer_sensible` o alguien intenta registrar su propio cese |
 | 404 | `NOT_FOUND` | El colaborador no existe o está anulado |
-| 409 | `CONFLICT` | Documento, código o correo ya registrados; anulación de un colaborador con contratos |
-| 422 | `VALIDATION_ERROR` | Una regla del dominio, un ubigeo que no existe, o una sede, un puesto o una división que no existe o está inactiva |
+| 409 | `CONFLICT` | Documento, código o correo ya registrados; anulación de un colaborador con contratos o que es jefe; cese de un colaborador ya cesado |
+| 422 | `VALIDATION_ERROR` | Una regla del dominio (también la fecha y el motivo del cese), un ubigeo que no existe, o una sede, un puesto o una división que no existe o está inactiva |
 
 **Error de validación del schema** (422). Tiene otra forma: lista cada campo con su mensaje.
 
@@ -63,7 +65,7 @@ Cada respuesta trae la cabecera `X-Request-Id`. Es el `correlationId` con el que
 
 ## La ficha del colaborador
 
-Es la misma en el detalle, en cada elemento del listado y en las respuestas de `POST` y `PATCH`.
+Es la misma en el detalle, en cada elemento del listado y en las respuestas de `POST`, `PATCH` y del cese.
 
 | Campo | Tipo | Notas |
 | --- | --- | --- |
@@ -82,8 +84,9 @@ Es la misma en el detalle, en cada elemento del listado y en las respuestas de `
 | `phone`, `address`, `photoUrl` | string \| null | |
 | `ubigeoId` | string \| null | Código INEI de 6 dígitos del distrito |
 | `hireDate` | `YYYY-MM-DD` | |
-| `terminationDate` | `YYYY-MM-DD` \| null | Solo lo fija el cese (US-022) |
+| `terminationDate` | `YYYY-MM-DD` \| null | Último día de trabajo. Solo lo fija el cese (US-022) |
 | `status` | `ACTIVO` \| `CESADO` \| `SUSPENDIDO` \| `VACACIONES` \| `SUBSIDIADO` | `ACTIVO` en el alta |
+| `terminationReason` | uno de los [motivos de cese](#motivos) \| null | Solo lo fija el cese. Los cesados antes de US-022 pueden tenerlo en `null` |
 | `branch` | `{ id, name }` \| null | Sede asignada. Ver [Asignación vigente](#asignación-vigente-task-09) |
 | `position` | `{ id, name }` \| null | Puesto asignado |
 | `division` | `{ id, name }` \| null | División asignada |
@@ -91,15 +94,16 @@ Es la misma en el detalle, en cada elemento del listado y en las respuestas de `
 | `deletedAt` | ISO 8601 \| null | Siempre `null` en lo que devuelve la API |
 | `hasChildrenUnder18` | boolean | **Sensible** |
 | `essaludLifeInsurance` | boolean | **Sensible** |
+| `terminationReasonDetail` | string \| null | **Sensible.** La explicación del motivo de cese, hasta 300 caracteres. Solo la fija el cese |
 
 **Fechas.** Las de solo día (`hireDate`, `birthDate`, `terminationDate`) viajan como `YYYY-MM-DD` en las dos direcciones, sin hora, para que un front en Lima no muestre el día anterior. Una fecha imposible como `2026-02-31` o con hora como `2026-08-17T00:00:00Z` responde 422.
 
 ### Campos sensibles
 
-Son `hasChildrenUnder18` (derechohabientes) y `essaludLifeInsurance` (salud), según D2. El permiso `colaborador:leer_sensible` no da acceso a la ficha: cambia su forma.
+Son `hasChildrenUnder18` (derechohabientes) y `essaludLifeInsurance` (salud), según D2, y desde US-022 `terminationReasonDetail` (la explicación del motivo de cese: puede describir un despido). El permiso `colaborador:leer_sensible` no da acceso a la ficha: cambia su forma.
 
-- **Lectura.** Sin el permiso, las dos claves **no aparecen** en ninguna respuesta (no llegan en `null`) y ni siquiera se leen de la base de datos.
-- **Escritura (D6).** Sin el permiso, enviar cualquiera de las dos en `POST` o `PATCH` responde 403 con `No tiene permiso para registrar hasChildrenUnder18`. Quien no puede ver un dato tampoco puede escribirlo.
+- **Lectura.** Sin el permiso, las tres claves **no aparecen** en ninguna respuesta (no llegan en `null`) y ni siquiera se leen de la base de datos. El motivo en sí (`terminationReason`) no es sensible: lo ve cualquiera que lea fichas, porque lo necesitan los reportes de rotación (D13 de US-022).
+- **Escritura (D6).** Sin el permiso, enviar `hasChildrenUnder18` o `essaludLifeInsurance` en `POST` o `PATCH` responde 403 con `No tiene permiso para registrar hasChildrenUnder18`. Quien no puede ver un dato tampoco puede escribirlo. `terminationReasonDetail` no se escribe por `POST` ni por `PATCH`: solo lo escribe el cese.
 
 ### Asignación vigente (TASK-09)
 
@@ -255,7 +259,7 @@ Content-Type: application/json
 Responde 200 con la ficha actualizada.
 
 - **Campos que no se editan.** `id`, `fullName`, `createdAt`, `updatedAt` y `deletedAt` responden 422.
-- **Cese.** `status` o `terminationDate` responden **403**: el cese tiene su propio proceso (US-022) y no se hace editando la ficha.
+- **Cese.** `status`, `terminationDate`, `terminationReason` o `terminationReasonDetail` responden **403** con `El estado y los datos del cese no se editan en la ficha: el cese se registra aparte`. El cese se registra con [`POST /api/employees/:id/termination`](#post-apiemployeesidtermination-cese-us-022). El mensaje no nombra la ruta porque lo puede leer una persona de RR. HH. en el front.
 - **Documento.** Si llegan `documentType` y `documentNumber` juntos, el formato se valida con el campo en `errors`. Si llega solo el número, se valida contra el tipo que ya tiene el colaborador y el 422 no trae `errors`: `El número de documento no tiene el formato válido para DNI`.
 - **Reglas de la ficha.** También se validan al editar. Por ejemplo, mover `hireDate` después del `terminationDate` de un cesado responde 422.
 - **Unicidad.** El documento, el código y el correo no pueden ser los de **otro** colaborador (409). Volver a enviar los propios, aunque sea el documento con espacios o el correo en mayúsculas, no es un conflicto.
@@ -271,7 +275,7 @@ Responde 200 con la ficha actualizada.
 
 ## `DELETE /api/employees/:id`: anulación registral
 
-La anulación corrige un alta que **no debió existir**: un registro duplicado, una fila mal importada del Excel o alguien que nunca llegó a trabajar. **No es el cese.** Si el colaborador trabajó y dejó de hacerlo, corresponde el cese (US-022), que conserva su historial.
+La anulación corrige un alta que **no debió existir**: un registro duplicado, una fila mal importada del Excel o alguien que nunca llegó a trabajar. **No es el cese.** Si el colaborador trabajó y dejó de hacerlo, corresponde el [cese](#post-apiemployeesidtermination-cese-us-022), que conserva su historial.
 
 ```json
 { "success": true, "message": "Colaborador anulado" }
@@ -290,6 +294,136 @@ La anulación corrige un alta que **no debió existir**: un registro duplicado, 
   Si dirige varias, las nombra todas, en el orden de sus códigos: `El colaborador es jefe de las divisiones Administración, Valet Parking: …`.
 - Requiere `colaborador:cesar`, el mismo permiso del cese: HR_ANALYST puede editar, pero no anular.
 
+## `POST /api/employees/:id/termination`: cese (US-022)
+
+Registra que el colaborador dejó de trabajar: queda `CESADO`, con su último día y su motivo. Es un acto con efectos en otros módulos (su cuenta, las divisiones que dirigía), por eso tiene su propia ruta y su propio permiso, y no se hace con el `PATCH` (D1). Las decisiones D1–D15 de US-022 están resumidas en `docs/memoria/2026-12-04-resumen-de-avance.md`.
+
+```http
+POST /api/employees/9ded692a-0ab2-4518-83f5-23b2a77a815f/termination
+Content-Type: application/json
+
+{
+  "terminationDate": "2026-12-19",
+  "reason": "RENUNCIA",
+  "reasonDetail": "Presentó su carta de renuncia"
+}
+```
+
+| Campo | Obligatorio | Reglas |
+| --- | :---: | --- |
+| `terminationDate` | ✓ | `YYYY-MM-DD`, el último día de trabajo. No puede ser anterior a `hireDate` ni posterior a hoy |
+| `reason` | ✓ | Uno de los [motivos](#motivos) |
+| `reasonDetail` | — | Hasta 300 caracteres; se recortan los espacios de los lados. **Obligatorio con `OTRO`.** Si se envía, no puede quedar vacío |
+
+Cualquier otro campo responde 422. Responde 200 con la ficha ya cesada (respuesta real de HR_ADMIN, recortada):
+
+```json
+{
+  "success": true,
+  "message": "Se registró el cese del colaborador correctamente",
+  "data": {
+    "id": "9ded692a-0ab2-4518-83f5-23b2a77a815f",
+    "fullName": "ROSA HUAMAN QUISPE",
+    "…": "…",
+    "hireDate": "2026-08-17",
+    "terminationDate": "2026-12-19",
+    "status": "CESADO",
+    "terminationReason": "RENUNCIA",
+    "…": "…",
+    "terminationReasonDetail": "Presentó su carta de renuncia"
+  }
+}
+```
+
+Sin `colaborador:leer_sensible`, la respuesta no trae `terminationReasonDetail` (D13).
+
+### Motivos
+
+Son las causas de extinción del contrato del artículo 16 de la LPCL (D.S. 003-97-TR), según D2. La equivalencia con la Tabla 17 del T-Registro de SUNAT se resuelve al exportar, no aquí.
+
+| `reason` | Cuándo |
+| --- | --- |
+| `FALLECIMIENTO` | Fallecimiento del colaborador |
+| `RENUNCIA` | Renuncia o retiro voluntario |
+| `TERMINO_CONTRATO_MODAL` | Vencimiento del plazo, fin de la obra o del servicio, o condición resolutoria cumplida, en un contrato sujeto a modalidad |
+| `MUTUO_DISENSO` | Acuerdo entre el colaborador y la empresa |
+| `INVALIDEZ_ABSOLUTA_PERMANENTE` | Invalidez absoluta permanente |
+| `JUBILACION` | Jubilación |
+| `DESPIDO` | Despido. El sistema no califica si fue justo: eso lo decide un juez, y el detalle va en `reasonDetail` |
+| `CAUSA_OBJETIVA` | Cese colectivo, caso fortuito o fuerza mayor |
+| `NO_SUPERO_PERIODO_PRUEBA` | No superó el periodo de prueba |
+| `OTRO` | Cualquier otro caso. Exige `reasonDetail` |
+
+La lista se compara con los motivos que usa RR. HH. (P-02 de `docs/preguntas-rrhh.md`). Agregar un valor es una migración de una línea (`ALTER TYPE termination_reason ADD VALUE …`).
+
+### Reglas
+
+- **La fecha (D4).** No puede ser anterior al ingreso (422 `La fecha de cese no puede ser anterior a la fecha de ingreso`) ni posterior a hoy (422 `La fecha de cese no puede ser posterior a hoy`). «Hoy» es el día de **Lima**, no el de UTC: a las 23:30 del 16 en Lima, el 17 todavía es «mañana». Se puede registrar con una fecha pasada, por ejemplo el 2 de enero con fecha 31 de diciembre. Los ceses con fecha futura son la pregunta P-01 de `docs/preguntas-rrhh.md`; mientras RR. HH. no responda, no se aceptan.
+- **Desde qué estado (D5).** Se cesa desde `ACTIVO`, `SUSPENDIDO`, `VACACIONES` o `SUBSIDIADO`. Un colaborador ya cesado responde 409 `El colaborador ya está cesado desde el 2026-12-19` y no cambia nada: ni la fecha ni el motivo originales. Un anulado responde 404, como si no existiera.
+- **Dos ceses a la vez.** Si dos personas cesan al mismo colaborador al mismo tiempo, la segunda recibe 409: el `UPDATE` solo escribe si el colaborador todavía no está `CESADO`.
+- **Nadie registra su propio cese (D6).** Si el colaborador es el vinculado a la cuenta que hace la petición (`users.employee_id`), responde 403 `No puedes registrar tu propio cese`. Lo registra otra persona de RR. HH.
+- **El sistema no revisa si el cese es legal** (por ejemplo, un despido con protección especial): lo registra. Eso es responsabilidad de RR. HH. y de su asesoría legal.
+
+Orden de las respuestas: 401 → 403 (permiso) → 422 (cuerpo) → 404 → 403 (propio cese) → 409 → 422 (fecha y motivo).
+
+| HTTP | Mensaje | Cuándo |
+| --- | --- | --- |
+| 403 | `No tienes permisos para …` | Sin `colaborador:cesar` (HR_ANALYST, MANAGER, EMPLOYEE) |
+| 403 | `No puedes registrar tu propio cese` | Es la ficha del usuario que hace la petición |
+| 404 | `No se encontró un colaborador con el id <id>` | No existe o está anulado |
+| 409 | `El colaborador ya está cesado desde el <fecha>` | Ya está cesado |
+| 422 | `La fecha de cese no puede ser posterior a hoy` | Fecha futura |
+| 422 | `La fecha de cese no puede ser anterior a la fecha de ingreso` | Fecha antes del ingreso |
+| 422 | `Con el motivo OTRO, el detalle es obligatorio` | `OTRO` sin `reasonDetail` |
+| 422 | `Validation errors`, con `errors` | Fecha con otro formato o que no existe, motivo fuera de la lista, detalle vacío o de más de 300 caracteres, un campo de más, o un `id` que no es UUID |
+
+### Efectos en otros módulos
+
+Después de guardar el cese, el sistema publica el evento `EmployeeTerminated` y, en la misma petición, lo procesan:
+
+- **`auth`:** si el colaborador tiene una cuenta, se desactiva y se revocan sus sesiones. Desde ese momento, su token responde 401 `La sesión fue cerrada. Inicia sesión nuevamente`, el refresh responde 401 y un login nuevo responde 403 `La cuenta está desactivada`. Si no tiene cuenta (lo normal en el personal de playa), no pasa nada.
+- **`organization`:** si dirigía divisiones vigentes (también inactivas), quedan sin jefe (`manager: null`) hasta que RR. HH. asigne a otro. Las divisiones anuladas conservan su jefe. Ver `docs/api/organization.md`.
+
+Si uno de esos efectos falla, el cese **igual responde 200**: el colaborador dejó de trabajar, y eso ya está guardado. El fallo queda en el log con el `X-Request-Id` de la petición. Cómo funciona el evento, sus límites y cómo detectar un efecto que no se aplicó está en `docs/api/events.md`.
+
+Si el cesado es jefe y ya hay reemplazo, conviene **primero** asignar al jefe nuevo con `PATCH /api/organization/divisions/:id` y **después** registrar el cese: así la división nunca queda sin jefe.
+
+### Corregir un cese registrado por error
+
+La API no deshace un cese ni reactiva a un cesado (el reingreso de un excolaborador es la pregunta P-04 de `docs/preguntas-rrhh.md`). Si fue un error, alguien con acceso a la base lo revierte con SQL, con su fila de auditoría en la misma transacción, igual que la recuperación de registros anulados de `docs/api/organization.md`:
+
+```sql
+BEGIN;
+WITH previous AS (
+  SELECT id, termination_date, termination_reason, termination_reason_detail
+  FROM employees
+  WHERE id = '<id>' AND status = 'CESADO' AND deleted_at IS NULL
+), reverted AS (
+  UPDATE employees AS e
+  SET status = 'ACTIVO', termination_date = NULL, termination_reason = NULL,
+      termination_reason_detail = NULL, updated_at = now()
+  FROM previous WHERE e.id = previous.id
+  RETURNING e.id, previous.termination_date, previous.termination_reason,
+            previous.termination_reason_detail
+)
+INSERT INTO audit_logs (id, actor_user_id, action, entity_type, entity_id, old_values, new_values)
+SELECT gen_random_uuid(), NULL, 'UPDATE', 'employees', id::text,
+       jsonb_build_object(
+         'status', 'CESADO',
+         'terminationDate', to_char(termination_date, 'YYYY-MM-DD"T"00:00:00.000"Z"'),
+         'terminationReason', termination_reason,
+         'terminationReasonDetail', termination_reason_detail),
+       jsonb_build_object(
+         'status', 'ACTIVO', 'terminationDate', NULL,
+         'terminationReason', NULL, 'terminationReasonDetail', NULL)
+FROM reverted;
+COMMIT;
+```
+
+- `INSERT 0 1`: se revirtió. `INSERT 0 0`: el id no existe, está anulado o no estaba cesado; no cambió nada.
+- Vuelve a `ACTIVO`. Si antes del cese estaba en otro estado (`VACACIONES`, por ejemplo), cambia `'ACTIVO'` en las dos líneas donde aparece; el estado anterior está en `oldValues` de la fila del cese.
+- **Los efectos no se revierten solos.** Si tenía cuenta, se reactiva con `UPDATE users SET is_active = true, updated_at = now() WHERE employee_id = '<id>' AND deleted_at IS NULL;`: sus tokens viejos siguen sin servir (`tokens_revoked_at`), así que tendrá que volver a iniciar sesión. Si dirigía divisiones, se le vuelven a asignar con el `PATCH` de cada una; cuáles eran está en las filas de `divisions` con el mismo `correlationId` que el cese.
+
 ## Auditoría
 
 Cada escritura exitosa deja **una** fila en `audit_logs`, en la misma transacción que la escritura: si la auditoría falla, la escritura se revierte; y si la escritura falla, no queda fila.
@@ -299,8 +433,21 @@ Cada escritura exitosa deja **una** fila en `audit_logs`, en la misma transacci�
 | Alta | `CREATE` | `null` | Los campos con valor del colaborador nuevo |
 | Edición | `UPDATE` | El valor anterior de los campos que cambiaron | Su valor nuevo |
 | Anulación | `DELETE` | `{ "deletedAt": null }` | `{ "deletedAt": "<ISO>" }` |
+| Cese | `UPDATE` | `status`, `terminationDate`, `terminationReason` y `terminationReasonDetail` antes del cese | Los mismos cuatro después |
 
 Cada fila guarda además `actorUserId`, `ipAddress` y `correlationId` (el `X-Request-Id` de la respuesta). Las lecturas no se auditan; eso queda para US-009b.
+
+El cese guarda los cuatro campos completos, aunque alguno no cambie, para que la fila muestre el cese entero:
+
+```json
+{
+  "action": "UPDATE",
+  "oldValues": { "status": "ACTIVO", "terminationDate": null, "terminationReason": null, "terminationReasonDetail": null },
+  "newValues": { "status": "CESADO", "terminationDate": "2026-12-19T00:00:00.000Z", "terminationReason": "RENUNCIA", "terminationReasonDetail": "Presentó su carta de renuncia" }
+}
+```
+
+Sus efectos escriben sus propias filas con el **mismo `correlationId`** y el mismo actor: una en `users` (`isActive` de `true` a `false`) si tenía cuenta, y una en `divisions` por cada división que dirigía (`managerEmployeeId` a `null`). Con el `X-Request-Id` del cese se ven todas juntas.
 
 La asignación se audita por id, no por nombre. Cambiar el puesto deja:
 
@@ -316,7 +463,9 @@ Los valores sensibles también quedan en `audit_logs`, porque ahí se registra q
 
 ## Pendiente en otras historias
 
-- **US-022:** cese del colaborador. Al cesar a un jefe, sus divisiones quedarán sin jefe (US-034, D10).
+- **Cese con fecha futura** (P-01 de `docs/preguntas-rrhh.md`) y **reingreso de un excolaborador** (P-04): dependen de RR. HH.
+- **Exportación al T-Registro:** la equivalencia de los motivos con la Tabla 17 de SUNAT.
+- **Etapas 2 y 3:** los consumidores de `EmployeeTerminated` en contratos y seguros (`docs/api/events.md`).
 - **US-008b:** filtrar por división (el alcance del jefe). Hoy el listado no filtra por sede, puesto ni división.
 - **US-024:** historial de cambios de puesto, sede y división.
 - **US-038:** activar y desactivar sedes, puestos y divisiones (`is_active`). Hasta entonces, el 422 por inactivo solo se ve si se cambia la base a mano.
@@ -324,9 +473,11 @@ Los valores sensibles también quedan en `audit_logs`, porque ahí se registra q
 ## Pruebas
 
 - **Unitarias:** `src/modules/employees/**/*.test.ts`. La asignación está en `domain/entities/employee.entity.test.ts`, `application/assignment.test.ts`, los cinco casos de uso, el DTO y el mapper, con el fake de `tests/helpers/organization-reader-fake.ts`. El 409 al anular a un jefe (US-034) está en `delete-employee.use-case.test.ts`.
+- **Unitarias del cese (US-022):** `terminate` en `employee.entity.test.ts` (cada estado, doble cese, hoy y mañana, `OTRO`, 300 caracteres, coherencia del motivo); `terminate-employee.use-case.test.ts` (auditoría, «hoy» en Lima, propio cese, y el evento: se publica cuando la transacción ya terminó y no se publica si el cese no se guarda); `employee.repository.test.ts` (el P2025 responde 409 y otro error se relanza); `src/shared/utils/lima-date.test.ts`.
 - **e2e:**
   - `tests/e2e/employees.e2e.test.ts`, `employees-write.e2e.test.ts` y `employees-email.e2e.test.ts`: lectura, escritura y correo corporativo.
   - `tests/e2e/employees-assignment.e2e.test.ts` (TASK-09): alta y edición con asignación, los 422 por inexistente, anulada, inactiva o mal formada, la auditoría y que el mismo id en mayúsculas no audita.
   - `tests/e2e/employee-assignment-table.e2e.test.ts` (TASK-09): columnas, FK con `ON DELETE RESTRICT`, índices y `ux_users_employee_id_active`.
   - `tests/e2e/organization-divisions-in-use.e2e.test.ts` (US-034): el 409 al anular a un jefe, y que después de quitarle la jefatura se anula.
-- **Postman** (`docs/postman/Kontrak-API.postman_collection.json`): carpetas 2 a 6, la 13 (`Colaboradores · asignación`, TASK-09) y la 14 (`Organización · divisiones`, US-034, que incluye el 409 al anular a un jefe). Ejecuta antes la carpeta `1. Auth`.
+  - `tests/e2e/employees-termination.e2e.test.ts` (US-022): el cese correcto con su auditoría, los 401, 403, 404, 409 y 422, el doble cese con una lectura vieja, el `PATCH` que no cesa, el CHECK de la base, la cuenta del cesado (token 401, refresh 401, login 403) y las divisiones del jefe cesado.
+- **Postman** (`docs/postman/Kontrak-API.postman_collection.json`): carpetas 2 a 6, la 13 (`Colaboradores · asignación`, TASK-09), la 14 (`Organización · divisiones`, US-034, que incluye el 409 al anular a un jefe) y la 15 (`Colaboradores · cese`, US-022: los errores, el cese, el motivo sin el detalle para HR_ANALYST y el jefe cesado). Ejecuta antes la carpeta `1. Auth`.

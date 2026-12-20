@@ -637,7 +637,7 @@ Total: 88 puntos. Etapa 0: 12. Etapa 1: 37. Etapa 2: 39.
 
 **Definición de Hecho**
 - [x] e2e de alta, jefe no activo, anulación bloqueada y permisos.
-- [ ] El caso del jefe cesado se verifica junto con US-022.
+- [x] El caso del jefe cesado se verifica junto con US-022. (e2e en `tests/e2e/employees-termination.e2e.test.ts` y carpeta 15 de Postman.)
 - [x] `docs/api/organization.md` actualizado con divisiones.
 - [x] PR revisado y mergeado a `develop`, con `lint`, `type-check`, tests, `depcruise` y e2e en verde. (`depcruise` sigue pendiente de TASK-04, como en el resto de los tickets).
 
@@ -666,7 +666,7 @@ Total: 88 puntos. Etapa 0: 12. Etapa 1: 37. Etapa 2: 39.
 
 **Notas técnicas (de US-034).**
 - Las divisiones que dirige un colaborador ya se leen con `organizationUnits.findDivisionsManagedBy(employeeId)`, que solo devuelve las vigentes. El usuario se vincula a su colaborador por `users.employee_id`.
-- **Antes de empezar, confirmar el árbol de jefatura con RR. HH.** Según RR. HH., cada playa tiene un administrador y hay un jefe de los administradores (rangos: supervisor operativo, administrador, jefe de negocio y subgerentes). El alcance «solo mi división» de esta historia no cubre al administrador de playa. Las preguntas pendientes están en `docs/memoria/`.
+- **Antes de empezar, confirmar el árbol de jefatura con RR. HH.** Según RR. HH., cada playa tiene un administrador y hay un jefe de los administradores (rangos: supervisor operativo, administrador, jefe de negocio y subgerentes). El alcance «solo mi división» de esta historia no cubre al administrador de playa. Las preguntas pendientes son P-05 a P-12 de `docs/preguntas-rrhh.md`.
 
 **Definición de Hecho**
 - [ ] e2e de la matriz de tres roles por dos divisiones.
@@ -692,23 +692,31 @@ Total: 88 puntos. Etapa 0: 12. Etapa 1: 37. Etapa 2: 39.
 - El cese audita con el estado anterior y el nuevo.
 
 **Subtareas**
-- [ ] `platform/events`: bus en proceso, tipado, que despacha después del commit.
-- [ ] Caso de uso `TerminateEmployee` sobre `Employee.terminate()`.
-- [ ] Consumidor en `auth`, registrado en la raíz de composición.
-- [ ] e2e del flujo completo.
+- [x] `platform/events`: bus en proceso, tipado, que despacha después del commit.
+- [x] Caso de uso `TerminateEmployee` sobre `Employee.terminate()`.
+- [x] Consumidor en `auth`, registrado en la raíz de composición.
+- [x] e2e del flujo completo.
 
-**Pregunta abierta para RRHH:** ¿se registran ceses con fecha futura? Por defecto, no.
+**Pregunta abierta para RRHH:** ¿se registran ceses con fecha futura? Por defecto, no. Es la P-01 de `docs/preguntas-rrhh.md`.
 
 **Notas técnicas.** Los consumidores de `contracts` e `insurance` llegan en las Etapas 2 y 3.
 
 **Notas técnicas (de US-034).** `organization` también consume `EmployeeTerminated`: deja sin jefe las divisiones vigentes que dirigía el cesado (`managerEmployeeId = null`) y escribe su fila de auditoría. Con eso se cierra la casilla «el caso del jefe cesado» de US-034.
 
+**Entrega (2026-12-19).**
+- **PR #65:** el cese sin evento. Migración `20261216120000_motivo_de_cese` (enum `termination_reason` con los motivos del art. 16 de la LPCL, `termination_reason`, `termination_reason_detail` y el CHECK `ck_employees_termination_reason`), `Employee.terminate()`, `TerminateEmployeeUseCase` y `POST /api/employees/:id/termination` con `colaborador:cesar`. El `PATCH` responde 403 a los cuatro campos del cese.
+- **PR #66:** la tilde del mensaje de éxito («Se registró»), que no alcanzó a entrar en el #65.
+- **PR #67:** `platform/events` (bus en proceso, uno por app), el evento `EmployeeTerminated` y su consumidor en `auth`: desactiva la cuenta del cesado y revoca sus sesiones.
+- **PR `feature/us-022-jefe-cesado`:** el consumidor en `organization`: el jefe cesado deja sus divisiones vigentes, con su auditoría. Incluye el arreglo de `env.test.ts` en Windows.
+- **PR `doc/us-022-api`:** `docs/api/employees.md`, `docs/api/events.md` (nuevo), `docs/api/organization.md`, la carpeta 15 de Postman y `docs/preguntas-rrhh.md` (nuevo).
+- **Decisiones:** D1–D15 del plan de US-022. Las principales: los motivos son los del art. 16 de la LPCL; el detalle es sensible y el motivo no; la fecha no puede ser futura (hoy de Lima) ni anterior al ingreso; se cesa desde cualquier estado menos `CESADO`; nadie registra su propio cese; el evento se publica después del commit y un consumidor que falla no revierte el cese; sin outbox. El detalle está en el plan y en `docs/memoria/`.
+
 **Definición de Hecho**
-- [ ] Tests unitarios del bus: despacho tras el commit y fallo aislado de un consumidor.
-- [ ] e2e del flujo completo, incluido el usuario desactivado.
-- [ ] La pregunta sobre ceses con fecha futura está respondida por RRHH y reflejada en el código.
-- [ ] El evento `EmployeeTerminated` queda documentado: nombre, contenido y consumidores.
-- [ ] PR revisado y mergeado a `develop`, con `lint`, `type-check`, tests, `depcruise` y e2e en verde.
+- [x] Tests unitarios del bus: despacho tras el commit y fallo aislado de un consumidor.
+- [x] e2e del flujo completo, incluido el usuario desactivado.
+- [ ] La pregunta sobre ceses con fecha futura está respondida por RRHH y reflejada en el código. (Implementado el «no» por defecto: una fecha posterior a hoy responde 422. Pendiente de RR. HH., P-01 de `docs/preguntas-rrhh.md`.)
+- [x] El evento `EmployeeTerminated` queda documentado: nombre, contenido y consumidores (`docs/api/events.md`).
+- [x] PR revisado y mergeado a `develop`, con `lint`, `type-check`, tests, `depcruise` y e2e en verde. (`depcruise` sigue pendiente de TASK-04, como en el resto de los tickets).
 
 ---
 

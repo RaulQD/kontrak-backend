@@ -359,6 +359,46 @@
     {
       "key": "divPositionId",
       "value": ""
+    },
+    {
+      "key": "ceseRun",
+      "value": ""
+    },
+    {
+      "key": "ceseDivisionCode",
+      "value": ""
+    },
+    {
+      "key": "ceseDni",
+      "value": ""
+    },
+    {
+      "key": "ceseDni2",
+      "value": ""
+    },
+    {
+      "key": "ceseHoy",
+      "value": ""
+    },
+    {
+      "key": "ceseAyer",
+      "value": ""
+    },
+    {
+      "key": "ceseManana",
+      "value": ""
+    },
+    {
+      "key": "ceseEmployeeId",
+      "value": ""
+    },
+    {
+      "key": "ceseJefeId",
+      "value": ""
+    },
+    {
+      "key": "ceseDivisionId",
+      "value": ""
     }
   ],
   "item": [
@@ -10335,7 +10375,7 @@
     },
     {
       "name": "14. Organización · divisiones (US-034)",
-      "description": "Divisiones con jefe (US-034). Ejecuta antes la carpeta 1. Auth.\n\nCrea dos colaboradores y dos divisiones con códigos únicos por corrida, prueba el jefe (alta, cambio, mismo dato sin escribir, quitarlo), los 403, 409 y 422, un puesto con división y el filtro de puestos, la anulación bloqueada por ese puesto y el 409 al anular a un colaborador que es jefe. Al final lo anula todo: se puede correr las veces que quieras.\n\nNo se pueden probar desde Postman (van en tests/e2e/organization-divisions.e2e.test.ts, organization-divisions-in-use.e2e.test.ts y organization-positions-division.e2e.test.ts): un jefe CESADO o de VACACIONES (no hay API de cese ni de estados hasta US-022 y US-030), una división inactiva (is_active no se edita hasta US-038), la división en uso por un contrato (los contratos todavía no tienen API) y la fila de audit_logs.\n\nLos colaboradores que crea esta carpeta llevan el apellido materno POSTMAN, como los de la carpeta 13. Limpieza:\nDELETE FROM employees WHERE last_name_mother = 'POSTMAN';",
+      "description": "Divisiones con jefe (US-034). Ejecuta antes la carpeta 1. Auth.\n\nCrea dos colaboradores y dos divisiones con códigos únicos por corrida, prueba el jefe (alta, cambio, mismo dato sin escribir, quitarlo), los 403, 409 y 422, un puesto con división y el filtro de puestos, la anulación bloqueada por ese puesto y el 409 al anular a un colaborador que es jefe. Al final lo anula todo: se puede correr las veces que quieras.\n\nNo se pueden probar desde Postman (van en tests/e2e/organization-divisions.e2e.test.ts, organization-divisions-in-use.e2e.test.ts y organization-positions-division.e2e.test.ts): un jefe de VACACIONES (no hay API de estados hasta US-030; el jefe CESADO está en la carpeta 15), una división inactiva (is_active no se edita hasta US-038), la división en uso por un contrato (los contratos todavía no tienen API) y la fila de audit_logs.\n\nLos colaboradores que crea esta carpeta llevan el apellido materno POSTMAN, como los de la carpeta 13. Limpieza:\nDELETE FROM employees WHERE last_name_mother = 'POSTMAN';",
       "item": [
         {
           "name": "Preparación · crea el colaborador 1 (será jefe)",
@@ -11654,6 +11694,943 @@
             "url": "{{baseUrl}}/organization/divisions",
             "auth": {
               "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 401', () => pm.response.to.have.status(401));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "15. Colaboradores · cese (US-022)",
+      "description": "Cese del colaborador (US-022). Ejecuta antes la carpeta 1. Auth.\n\nCrea dos colaboradores y una división con uno de ellos como jefe, con valores únicos por corrida. Prueba los 403, 404, 409 y 422 del cese, el 403 del PATCH con un campo del cese, el cese correcto (la ficha cesada, el motivo que ve HR_ANALYST sin el detalle), el cese del jefe con fecha de ayer, que su división queda sin jefe y que un cesado no puede volver a ser jefe. Al final lo anula todo: se puede correr las veces que quieras.\n\n«Hoy» es el día de Lima, como lo calcula la API: correr la carpeta justo a la medianoche puede dar un 422 en el cese de hoy.\n\nNo se pueden probar desde Postman (van en tests/e2e/employees-termination.e2e.test.ts): la desactivación de la cuenta del cesado y el 403 al cesarse uno mismo (hace falta una cuenta vinculada a una ficha, y eso no tiene API hasta US-087), los estados SUSPENDIDO, VACACIONES y SUBSIDIADO (no tienen API hasta US-030) y las filas de audit_logs.\n\nLos colaboradores que crea esta carpeta llevan el apellido materno POSTMAN, como los de las carpetas 13 y 14.",
+      "item": [
+        {
+          "name": "Preparación · crea el colaborador que se va a cesar",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/employees",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"documentType\": \"DNI\",\n  \"documentNumber\": \"{{ceseDni}}\",\n  \"firstNames\": \"CESE UNO\",\n  \"lastNameFather\": \"CESE\",\n  \"lastNameMother\": \"POSTMAN\",\n  \"hireDate\": \"2026-08-17\",\n  \"corporateEmail\": \"cese.{{ceseDni}}@postman.test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  // Valores únicos por corrida: la carpeta se puede ejecutar muchas veces.",
+                  "  // Sin '9905': la carpeta 2 busca ese texto y espera un solo resultado.",
+                  "  const rnd = (min, max) => {",
+                  "    let value;",
+                  "    do value = String(Math.floor(min + Math.random() * (max - min)));",
+                  "    while (value.includes('9905'));",
+                  "    return value;",
+                  "  };",
+                  "  const run = Date.now().toString(36).toUpperCase();",
+                  "  pm.collectionVariables.set('ceseRun', run);",
+                  "  pm.collectionVariables.set('ceseDivisionCode', 'CESE-' + run);",
+                  "  pm.collectionVariables.set('ceseDni', rnd(10000000, 89999999));",
+                  "  pm.collectionVariables.set('ceseDni2', rnd(10000000, 89999999));",
+                  "  // «Hoy» como lo calcula la API: el día de Lima (UTC-5, sin horario de verano).",
+                  "  const diaDeLima = (offset) => new Date(Date.now() - 5 * 3600 * 1000 + offset * 86400 * 1000).toISOString().slice(0, 10);",
+                  "  pm.collectionVariables.set('ceseHoy', diaDeLima(0));",
+                  "  pm.collectionVariables.set('ceseAyer', diaDeLima(-1));",
+                  "  pm.collectionVariables.set('ceseManana', diaDeLima(1));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 201', () => pm.response.to.have.status(201));",
+                  "  if (pm.response.code === 201) pm.collectionVariables.set('ceseEmployeeId', pm.response.json().data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Preparación · crea el colaborador que será jefe",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/employees",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"documentType\": \"DNI\",\n  \"documentNumber\": \"{{ceseDni2}}\",\n  \"firstNames\": \"CESE JEFE\",\n  \"lastNameFather\": \"CESE\",\n  \"lastNameMother\": \"POSTMAN\",\n  \"hireDate\": \"2026-08-17\",\n  \"corporateEmail\": \"cese.{{ceseDni2}}@postman.test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 201', () => pm.response.to.have.status(201));",
+                  "  if (pm.response.code === 201) pm.collectionVariables.set('ceseJefeId', pm.response.json().data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Preparación · crea una división con ese jefe",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/divisions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{ceseDivisionCode}}\",\n  \"name\": \"División cese {{ceseRun}}\",\n  \"managerEmployeeId\": \"{{ceseJefeId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 201', () => pm.response.to.have.status(201));",
+                  "  pm.test('tiene jefe', () => pm.expect(pm.response.json().data.manager.id).to.eql(pm.collectionVariables.get('ceseJefeId')));",
+                  "  if (pm.response.code === 201) pm.collectionVariables.set('ceseDivisionId', pm.response.json().data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "403 · HR_ANALYST no tiene colaborador:cesar",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/employees/{{ceseEmployeeId}}/termination",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAnalystToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"terminationDate\": \"{{ceseHoy}}\",\n  \"reason\": \"RENUNCIA\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 403', () => pm.response.to.have.status(403));",
+                  "  pm.test('code FORBIDDEN', () => pm.expect(pm.response.json().code).to.eql('FORBIDDEN'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "422 · fecha posterior a hoy",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/employees/{{ceseEmployeeId}}/termination",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"terminationDate\": \"{{ceseManana}}\",\n  \"reason\": \"RENUNCIA\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "El cese se registra el mismo día de la salida o después, nunca antes (D4). «Hoy» es el día de Lima."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 422', () => pm.response.to.have.status(422));",
+                  "  pm.test('mensaje', () => pm.expect(pm.response.json().message).to.eql('La fecha de cese no puede ser posterior a hoy'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "422 · fecha anterior al ingreso",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/employees/{{ceseEmployeeId}}/termination",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"terminationDate\": \"2026-08-16\",\n  \"reason\": \"RENUNCIA\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 422', () => pm.response.to.have.status(422));",
+                  "  pm.test('mensaje', () => pm.expect(pm.response.json().message).to.eql('La fecha de cese no puede ser anterior a la fecha de ingreso'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "422 · motivo fuera de la lista",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/employees/{{ceseEmployeeId}}/termination",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"terminationDate\": \"{{ceseHoy}}\",\n  \"reason\": \"DESPIDO_JUSTA_CAUSA\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Los motivos son las causas del artículo 16 de la LPCL (D2). DESPIDO_JUSTA_CAUSA no existe: se usa DESPIDO."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 422', () => pm.response.to.have.status(422));",
+                  "  pm.test('el error es del campo reason', () => pm.expect(pm.response.json().errors.map((e) => e.field)).to.include('reason'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "422 · OTRO sin detalle",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/employees/{{ceseEmployeeId}}/termination",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"terminationDate\": \"{{ceseHoy}}\",\n  \"reason\": \"OTRO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 422', () => pm.response.to.have.status(422));",
+                  "  pm.test('mensaje', () => pm.expect(pm.response.json().message).to.eql('Con el motivo OTRO, el detalle es obligatorio'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "422 · un campo de más",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/employees/{{ceseEmployeeId}}/termination",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"terminationDate\": \"{{ceseHoy}}\",\n  \"reason\": \"RENUNCIA\",\n  \"status\": \"CESADO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 422', () => pm.response.to.have.status(422));",
+                  "  pm.test('el error es del cuerpo', () => pm.expect(pm.response.json().errors.map((e) => e.field)).to.include('body'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "404 · el colaborador no existe",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/employees/00000000-0000-4000-8000-000000000000/termination",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"terminationDate\": \"{{ceseHoy}}\",\n  \"reason\": \"RENUNCIA\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 404', () => pm.response.to.have.status(404));",
+                  "  pm.test('mensaje', () => pm.expect(pm.response.json().message).to.eql('No se encontró un colaborador con el id 00000000-0000-4000-8000-000000000000'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "403 · el PATCH no cesa",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/employees/{{ceseEmployeeId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"terminationReason\": \"RENUNCIA\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "El estado y los campos del cese solo los escribe el cese (D15)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 403', () => pm.response.to.have.status(403));",
+                  "  pm.test('mensaje', () => pm.expect(pm.response.json().message).to.eql('El estado y los datos del cese no se editan en la ficha: el cese se registra aparte'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · HR_ADMIN registra el cese",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/employees/{{ceseEmployeeId}}/termination",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"terminationDate\": \"{{ceseHoy}}\",\n  \"reason\": \"RENUNCIA\",\n  \"reasonDetail\": \"  Presentó su carta de renuncia  \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "La respuesta es la ficha ya cesada. HR_ADMIN tiene colaborador:leer_sensible, así que también ve el detalle del motivo (D13)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "  pm.test('mensaje', () => pm.expect(pm.response.json().message).to.eql('Se registró el cese del colaborador correctamente'));",
+                  "  const data = pm.response.json().data;",
+                  "  pm.test('queda CESADO con su fecha y su motivo', () => {",
+                  "    pm.expect(data.status).to.eql('CESADO');",
+                  "    pm.expect(data.terminationDate).to.eql(pm.collectionVariables.get('ceseHoy'));",
+                  "    pm.expect(data.terminationReason).to.eql('RENUNCIA');",
+                  "  });",
+                  "  pm.test('el detalle se guarda sin espacios a los lados', () => pm.expect(data.terminationReasonDetail).to.eql('Presentó su carta de renuncia'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · HR_ANALYST ve el motivo, no el detalle",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/employees/{{ceseEmployeeId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAnalystToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "  const data = pm.response.json().data;",
+                  "  pm.test('ve el motivo', () => pm.expect(data.terminationReason).to.eql('RENUNCIA'));",
+                  "  pm.test('el detalle es sensible: no aparece', () => pm.expect(data).to.not.have.property('terminationReasonDetail'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "409 · no se cesa dos veces",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/employees/{{ceseEmployeeId}}/termination",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"terminationDate\": \"{{ceseHoy}}\",\n  \"reason\": \"DESPIDO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 409', () => pm.response.to.have.status(409));",
+                  "  pm.test('mensaje con la fecha del cese original', () => pm.expect(pm.response.json().message).to.eql('El colaborador ya está cesado desde el ' + pm.collectionVariables.get('ceseHoy')));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · cesa al jefe, con fecha de ayer y motivo OTRO",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/employees/{{ceseJefeId}}/termination",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"terminationDate\": \"{{ceseAyer}}\",\n  \"reason\": \"OTRO\",\n  \"reasonDetail\": \"Cierre de la playa\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "  pm.test('queda CESADO con fecha de ayer', () => {",
+                  "    const data = pm.response.json().data;",
+                  "    pm.expect(data.status).to.eql('CESADO');",
+                  "    pm.expect(data.terminationDate).to.eql(pm.collectionVariables.get('ceseAyer'));",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · su división quedó sin jefe",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/organization/divisions/{{ceseDivisionId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "  pm.test('manager null: el cese lo sacó de la división (D12)', () => pm.expect(pm.response.json().data.manager).to.be.null);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "422 · un cesado no puede volver a ser jefe",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/organization/divisions/{{ceseDivisionId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"managerEmployeeId\": \"{{ceseJefeId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 422', () => pm.response.to.have.status(422));",
+                  "  pm.test('mensaje', () => pm.expect(pm.response.json().message).to.eql('El jefe debe ser un colaborador ACTIVO'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · anula la división (limpieza)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/organization/divisions/{{ceseDivisionId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · anula al colaborador cesado (limpieza)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/employees/{{ceseEmployeeId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · anula al jefe cesado (limpieza)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/employees/{{ceseJefeId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hrAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "401 · sin token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/employees/{{ceseEmployeeId}}/termination",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"terminationDate\": \"{{ceseHoy}}\",\n  \"reason\": \"RENUNCIA\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           },
           "event": [
