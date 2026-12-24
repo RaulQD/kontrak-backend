@@ -707,8 +707,8 @@ Total: 88 puntos. Etapa 0: 12. Etapa 1: 37. Etapa 2: 39.
 - **PR #65:** el cese sin evento. Migración `20261216120000_motivo_de_cese` (enum `termination_reason` con los motivos del art. 16 de la LPCL, `termination_reason`, `termination_reason_detail` y el CHECK `ck_employees_termination_reason`), `Employee.terminate()`, `TerminateEmployeeUseCase` y `POST /api/employees/:id/termination` con `colaborador:cesar`. El `PATCH` responde 403 a los cuatro campos del cese.
 - **PR #66:** la tilde del mensaje de éxito («Se registró»), que no alcanzó a entrar en el #65.
 - **PR #67:** `platform/events` (bus en proceso, uno por app), el evento `EmployeeTerminated` y su consumidor en `auth`: desactiva la cuenta del cesado y revoca sus sesiones.
-- **PR `feature/us-022-jefe-cesado`:** el consumidor en `organization`: el jefe cesado deja sus divisiones vigentes, con su auditoría. Incluye el arreglo de `env.test.ts` en Windows.
-- **PR `doc/us-022-api`:** `docs/api/employees.md`, `docs/api/events.md` (nuevo), `docs/api/organization.md`, la carpeta 15 de Postman y `docs/preguntas-rrhh.md` (nuevo).
+- **PR #68:** el consumidor en `organization`: el jefe cesado deja sus divisiones vigentes, con su auditoría. Incluye el arreglo de `env.test.ts` en Windows y la documentación: `docs/api/employees.md`, `docs/api/events.md` (nuevo), `docs/api/organization.md` y la carpeta 15 de Postman.
+- **PR `doc/us-022-api`:** `docs/preguntas-rrhh.md` (nuevo) y el resumen de `docs/memoria/`.
 - **Decisiones:** D1–D15 del plan de US-022. Las principales: los motivos son los del art. 16 de la LPCL; el detalle es sensible y el motivo no; la fecha no puede ser futura (hoy de Lima) ni anterior al ingreso; se cesa desde cualquier estado menos `CESADO`; nadie registra su propio cese; el evento se publica después del commit y un consumidor que falla no revierte el cese; sin outbox. El detalle está en el plan y en `docs/memoria/`.
 
 **Definición de Hecho**

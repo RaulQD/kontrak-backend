@@ -6,7 +6,7 @@ import {
 
 export class InvalidCredentialsError extends UnauthorizedError {
   constructor() {
-    super('Credenciales inválidas'); // mismo mensaje para email inexistente y password mala (no enumerar usuarios)
+    super('Usuario o contraseña invalidos'); // mismo mensaje para email inexistente y password mala (no enumerar usuarios)
   }
 }
 export class AccessRevokedError extends UnauthorizedError {
