@@ -1,6 +1,6 @@
 # Resumen de avance del backend: Kontrak / Apparka HRIS
 
-**Fecha de corte:** 2026-12-20 (US-022 mergeada: PR #65 a #68)
+**Fecha de corte:** 2026-12-22 (US-022 mergeada: PR #65 a #68; por subir, el PR de documentación `doc/us-022-api` y los datos de demostración)
 **Rama de referencia:** `develop` en `facc751` (merge del PR #68)
 **Repositorio:** `kontrak-backend`
 
@@ -16,7 +16,7 @@ Este documento reúne lo que hemos hecho con Claude hasta ahora: historias termi
   - implementa primero en una copia de `develop` contra Postgres real y entrega una guía paso a paso con el código verificado;
   - revisa la implementación de Raul;
   - escribe `docs/api/*.md` y las carpetas de Postman (verificadas con newman);
-  - copia los tests al repo cuando se le pide;
+  - copia los tests y los documentos al repo cuando se le pide, después de comprobar que la copia de Raul es igual a la de `develop` (o a la última versión entregada);
   - marca las casillas de las historias en `docs/scrum/06-sprints-etapas-0-2.md` después del merge.
 - Claude **no hace commits**: entrega los comandos y Raul los ejecuta.
 - **Verificación de cada PR:**
@@ -365,7 +365,7 @@ La casilla que falta es la respuesta de RR. HH. sobre los ceses con fecha futura
 | #66 | La tilde de «Se registró el cese…», que llegó después del merge del #65 | Mergeado |
 | #67 | `platform/events`, el evento `EmployeeTerminated` y el consumidor de `auth` (desactiva la cuenta y revoca las sesiones) | Mergeado |
 | #68 | El consumidor de `organization` (el jefe cesado deja sus divisiones), el arreglo de `env.test.ts` en Windows y la documentación de Claude: `docs/api/employees.md`, `docs/api/events.md`, `docs/api/organization.md` y la carpeta 15 de Postman | Mergeado |
-| `doc/us-022-api` | `docs/preguntas-rrhh.md` y este resumen (Claude) | Por mergear |
+| `doc/us-022-api` | `docs/preguntas-rrhh.md`, el bloque de entrega de `06` y este resumen (Claude) | Por mergear. El primer commit (`6907a6a`) trajo solo este resumen: `docs/preguntas-rrhh.md` y el cambio de `06` van en un segundo commit |
 
 **Decisiones (todas confirmadas)**
 
@@ -411,6 +411,32 @@ La casilla que falta es la respuesta de RR. HH. sobre los ceses con fecha futura
 
 **Postman, carpeta 15** (`15. Colaboradores · cese (US-022)`): 21 requests y 39 aserciones. Crea un colaborador, un jefe y una división con códigos únicos por corrida; prueba los 401, 403, 404, 409 y 422, el cese con el detalle recortado, que HR_ANALYST ve el motivo sin el detalle, el cese del jefe con la división que queda sin jefe y el 422 al volver a asignarlo, y al final lo anula todo. Las fechas se calculan en hora de Lima.
 
+### Datos de demostración (`tests/manual/demo-data.ts`, 2026-12-22)
+
+Un seed aparte para la base de **desarrollo**, para probar el front y los listados con un volumen parecido al real. No es una historia del backlog: es un chore. Rama sugerida: `chore/demo-data`.
+
+- **Qué carga:**
+  - 10 sedes además de `OFICINA-PRINCIPAL`: 9 playas activas (Miraflores, Surco, San Isidro, San Miguel, Jesús María, La Molina, Callao, Arequipa y Trujillo) y `PLAYA-BRENA`, inactiva;
+  - 10 divisiones: `ESTACIONAMIENTOS` (la del seed), Valet parking, Monitoreo y CCTV, Mantenimiento, Comercial, Administración, Gestión humana, Tecnología y SSOMA, cada una con su jefe `ACTIVO`, y `EVENTOS`, inactiva y sin jefe;
+  - 28 puestos con su división: 24 que ya crea el seed y 4 nuevos (CONTADOR GENERAL, ANALISTA CONTABLE, JEFE DE GESTION HUMANA y ANALISTA DE GESTION HUMANA);
+  - 70 colaboradores `DEMO-001` a `DEMO-070`, cada uno con sede, puesto y la división de su puesto. Hay 20 en la oficina y 50 en las playas. Por estado: 60 `ACTIVO`, 3 `VACACIONES`, 1 `SUSPENDIDO`, 1 `SUBSIDIADO` y 5 `CESADO`, cada cesado con un motivo distinto. La ficha va completa, con 2 carnés de extranjería y 1 PTP.
+- **Cuentas vinculadas** (`users.employee_id`), para probar «mi ficha» y el alcance del jefe en US-008b:
+  - `manager@kontrak.local` → DEMO-025, jefe de Valet parking (6 colaboradores en 4 sedes);
+  - `employee@kontrak.local` → DEMO-026, un valet de esa división.
+
+  Solo se cambia el vínculo: la contraseña, los roles y si la cuenta está activa siguen siendo cosa de `dev-data`.
+- **Orden:** `pnpm prisma migrate deploy` → `pnpm seed` → `pnpm tsx tests/manual/dev-data.ts` → `pnpm tsx tests/manual/demo-data.ts`. **`pnpm seed` no lo corre.** Sin `dev-data`, avisa que no encontró las cuentas y sigue con lo demás.
+- **Cómo se comporta:**
+  - se puede correr varias veces: actualiza por código (sedes, divisiones y colaboradores) y por nombre (puestos), no borra nada, y los colaboradores conservan su id;
+  - va todo en una transacción;
+  - escribe directo con Prisma, como `dev-data`, así que no deja auditoría;
+  - se niega a correr en producción y en bases `*_test`;
+  - toca dos cosas del seed: el jefe de `ESTACIONAMIENTOS`, y la división de los 24 puestos, solo si no tenían ninguna.
+- **Datos inventados:** DNIs `982000NN`, correos `@demo.kontrak.local`, correos personales `@example.com`. Ningún nombre lleva «QUISPE» ni ningún documento «9905», porque la carpeta 2 de Postman los busca y espera un solo resultado, el de `dev-data`.
+- **Volver al estado inicial:** si se cesa a DEMO-025 o DEMO-026 por la API, su cuenta se desactiva y Valet parking queda sin jefe. Al correr otra vez `dev-data` y `demo-data`, vuelve todo: los colaboradores `ACTIVO`, el jefe en su división y las cuentas activas. Las filas de auditoría del cese quedan como historial.
+- **Verificado** sobre una base nueva: `type-check`, ESLint y Prettier; tres corridas sin duplicados y con los mismos ids; el flujo de cese y la vuelta al estado inicial; Postman completo con los datos cargados.
+- **Límite:** la API todavía no muestra ni escribe `isActive` en sedes, puestos y divisiones (US-038), así que `PLAYA-BRENA` y `EVENTOS` se ven como las demás. La diferencia aparece al asignarlas: responden 422.
+
 ### Preguntas para RR. HH.
 
 Desde US-022 están en `docs/preguntas-rrhh.md`, numeradas (P-01, P-02…), con una sección de pendientes y una tabla de respondidas. Las que surjan al desarrollar se agregan ahí, no en este resumen.
@@ -423,14 +449,23 @@ RR. HH. de Apparka confirmó que cada playa tiene su **administrador** y que hay
 - **Recomendación (modelo B, «jefatura por estructura»):** cada playa (sede) con su administrador; las playas dentro de una división (el negocio) con su jefe de negocio; y divisiones dentro de otras (la subgerencia). El jefe de un colaborador se deduce de su sede, que ya está en su ficha. Requiere la división padre (hay un `parentId` comentado en `schema.prisma`) y, en `branches`, el administrador y la división.
 - **Preguntas pendientes para RR. HH.:** P-05 a P-10 de `docs/preguntas-rrhh.md` (el orden del árbol, las playas de cada jefe de negocio, administradores y playas, subgerentes, personal de oficina, qué ve y qué aprueba cada nivel). Con US-022 se sumaron P-11 (si una división puede tener más de un jefe, por ejemplo en un relevo) y P-12 (quién aprueba en una división sin jefe).
 - **No frena los PR 1 a 3 de US-034**: todo lo nuevo se agregaría encima, con columnas opcionales. **Sí frena US-008b** y las aprobaciones de la Etapa 4.
-- Es parte de la pregunta abierta n.º 8 de `01` §7 (catálogo real de sedes y divisiones). El seed solo tiene `ESTACIONAMIENTOS`, que es provisional.
+- Es parte de la pregunta abierta n.º 8 de `01` §7 (catálogo real de sedes y divisiones). El seed solo tiene `ESTACIONAMIENTOS`, que es provisional. Las divisiones de los datos de demostración son de ejemplo y solo van en desarrollo.
 
 ### Lo que sigue
 
-- **Llevar a RR. HH.** `docs/preguntas-rrhh.md`. Sus respuestas destraban US-008b (P-05 a P-12) y la última casilla de US-022 (P-01).
-- **Siguiente historia:** US-008b, si RR. HH. ya respondió; si no, adelantar algo del Sprint 6 o de la bolsa de opcionales (US-087, cuentas de usuario, ya se puede empezar).
+- **Completar y mergear `doc/us-022-api`:** agregar `docs/preguntas-rrhh.md` y el cambio de `docs/scrum/06`. Hasta entonces, los enlaces a `docs/preguntas-rrhh.md` de `docs/api/employees.md`, `docs/api/organization.md` y `06` no llevan a ningún archivo en `develop`.
+- **Subir `tests/manual/demo-data.ts`** en su propia rama (`chore/demo-data`).
+- **`docs/scrum/README.md`** enlaza `05-plan-de-implementacion.md` y `jira-import.csv`, que no están en el repo: hay que subirlos o quitar esas dos líneas.
+- **Llevar a RR. HH.** `docs/preguntas-rrhh.md`. Sus respuestas destraban US-008b (P-05 a P-12) y la última casilla de US-022 (P-01). Queda propuesta una P-15: el correo corporativo es obligatorio en el alta; ¿todo el personal de playa tiene uno?
+- **Siguiente historia.** Falta que Raul confirme si RR. HH. ya respondió:
+  - si respondió, US-008b;
+  - si no, adelantar el Sprint 6 en este orden:
+    - **US-038** (catálogos activos e inactivos, 1 pt): el filtro `?isActive=` en los tres listados (sin él, solo los activos), activar y desactivar por `PATCH`, y mostrar `isActive` en las respuestas. Ya existe el 422 al asignar un catálogo inactivo. La parte de «contrato nuevo» espera al módulo de contratos (Etapa 2).
+    - **US-023** (importación del Excel, 5 pts): necesita el Excel del negocio con datos de ejemplo, por sus encabezados y sus columnas. Ojo con el ubigeo: el catálogo es del INEI, y si el Excel trae códigos de RENIEC, hay que convertirlos.
+    - **TASK-10** (respaldo y restauración, 2 pts): los scripts y la prueba de restauración se pueden preparar ya, pero hay que saber si el despliegue es en un VPS o en Azure. Va antes de cargar datos reales.
+- **Para el front:** propuesto un `GET /api/auth/me` (nombre, roles, colaborador vinculado y permisos), para el encabezado y el menú. Falta que Raul lo confirme.
 - **Chore de paginación**, ya se puede hacer: agregar `hasNextPage` y `hasPreviousPage` en `ApiResponse.paginated` (`src/shared/utils/api-response.ts`), que también calcularía `totalPages`, y quitar esa cuenta de los 4 controladores. Toca las aserciones e2e y de Postman que comparan `pagination` completo y los ejemplos de `docs/api`. No rompe el front: solo agrega campos.
-- **Limpieza:** borrar las ramas remotas ya mergeadas (`doc/us-034-api`, `doc-task-09-api`, `feature/us-022-cese`, `feature/us-022-jefe-cesado` y, cuando se mergee, `doc/us-022-api`).
+- **Limpieza:** borrar las ramas remotas ya mergeadas (`doc/us-034-api`, `doc-task-09-api`, `feature/us-022-cese`, `feature/us-022-evento-cese`, `feature/us-022-jefe-cesado` y, cuando se mergee, `doc/us-022-api`).
 
 ---
 
@@ -474,6 +509,10 @@ Hay una nota técnica en US-087: `auth` no puede importar `employees`, porque `e
 - **¿Por qué `findEmployeeId` no está en `IUserRepository`?** Porque lo usa `employees`, no un caso de uso de `auth`. Sale del módulo por `userEmployeeLinks` en `auth/index.ts`, como `employeeAssignments` en `employees`.
 - **¿Una división puede tener dos jefes durante un relevo?** Hoy no: `divisions.manager_employee_id` es uno solo. El relevo se hace en orden: primero el `PATCH` con el jefe nuevo y después el cese del anterior. Si RR. HH. lo necesita (P-11), la opción es una tabla de jefaturas con vigencia (`division_managers`), a evaluar con US-008b.
 - **¿Qué decisiones de US-022 dependen de la ley peruana o de RR. HH.?** D2 (motivos del art. 16 de la LPCL), D4 (fecha futura, P-01), parte de D5 (reingreso, P-04) y D13 (qué es sensible). El resto son decisiones técnicas. La baja en el T-Registro se presenta hasta el día hábil siguiente al cese; la exportación queda para después.
+- **¿Qué quiere decir «US-022 completa salvo la P-01»?** Que todo lo que depende del equipo está hecho, y la única casilla abierta de la Definición de Hecho es la respuesta de RR. HH. sobre los ceses con fecha futura. Si dice que no, se marca y listo. Si dice que sí, no basta con quitar la validación: el colaborador quedaría `CESADO` y sin cuenta un mes antes. Haría falta un cese programado que se aplique ese día con un proceso diario, y que se pueda anular. Eso es una historia nueva.
+- **¿Se pueden agregar colaboradores hoy?** Sí, de uno en uno, con `POST /api/employees` y el permiso `colaborador:crear` (SUPER_ADMIN y HR_ADMIN). Los obligatorios son `documentType`, `documentNumber`, `firstNames`, `lastNameFather`, `lastNameMother`, `hireDate` y `corporateEmail`. Para asignarlos, primero se crean las sedes, las divisiones y los puestos. La carga masiva es US-023, y los datos personales reales esperan al respaldo (TASK-10).
+- **¿Cómo se cargan los ubigeos?** Ya están: `pnpm seed` carga los 1892 distritos del INEI 2026 desde `prisma/data/DISTRITOS-INEI.csv` (US-029). Se puede correr varias veces sin duplicar nada, y no hay ruta para crearlos, porque es un catálogo oficial. En sedes y colaboradores solo se guarda el código del distrito (`ubigeoId`).
+- **¿`pnpm seed` carga los datos de demostración?** No: corre solo `prisma/seed.ts`. `demo-data.ts` se corre aparte, después de `dev-data.ts`.
 - **¿`nextPage` y `previousPage` en los listados?** No hacen falta: `page` y `totalPages` ya alcanzan. Si se agregan, mejor como booleanos (`hasNextPage`, `hasPreviousPage`) y en un solo lugar, `ApiResponse.paginated`, en un PR aparte (ver «Lo que sigue» en §5).
 - **El seed:**
   - no corre solo: se ejecuta con `pnpm prisma db seed`, y `migrate deploy` no lo llama;
@@ -483,14 +522,27 @@ Hay una nota técnica en US-087: `auth` no puede importar `employees`, porque `e
     - **Datos de la empresa**: empleador, sedes, divisiones y puestos. Sedes y puestos ya tienen API, las divisiones la tendrán con US-034, y el empleador se crea con el seed y se edita por la API. Las divisiones pasan a solo alta en el seed (D11 de US-034).
   - existe la opción de una variable `SEED_COMPANY_DATA=false` para omitir los datos de la empresa (sin decidir);
   - recomendación para producción: correrlo completo una vez y desde ahí manejar todo por la API.
-- **Front que ya se puede construir:**
-  - login: access token en memoria y refresh en una cookie httpOnly con `credentials: 'include'`;
-  - colaboradores, con los selects de sede y puesto (el de división, cuando se mergee el PR 1 de US-034: `GET /api/organization/divisions?limit=100`);
-  - empleador, sedes, puestos y ubigeo; las divisiones con el PR 1 de US-034;
-  - antes de anular cualquier registro, el front pide confirmación (D15 de US-034);
-  - no hay `/me`: los permisos se leen del payload del JWT;
-  - en un PATCH se mandan solo los campos editados;
-  - CORS: el origen del front debe estar en `CORS_ORIGINS`.
+- **¿Ya se puede hacer el front?** Sí, de una parte (revisado el 2026-12-20).
+  - **Listo y documentado** (`docs/api/*.md` y Postman):
+    - la sesión: login, refresh, logout y cerrar sesiones;
+    - colaboradores completo: listado con búsqueda, detalle, alta, edición, anulación y cese;
+    - organización: empleador, sedes, puestos, divisiones con su jefe y el ubigeo en cascada.
+  - **Todavía no:**
+    - contratos, adendas y Excel: es el código legacy, sin autenticación, y se muda en la Etapa 2;
+    - usuarios y roles (US-087);
+    - «mi ficha» y el alcance del jefe (US-008b): las rutas no cambian, solo los datos que ve cada rol;
+    - activar y desactivar catálogos (US-038): hasta entonces, el front no puede saber cuáles están inactivos;
+    - la importación masiva (US-023).
+  - **Reglas para el front:**
+    - el access token dura 15 minutos y va en memoria;
+    - el refresh va en la cookie httpOnly `refresh_token` (path `/api/auth`), con `credentials: 'include'`; ante un 401, se intenta un refresh una vez;
+    - la cookie es `sameSite: strict`, así que el front y la API tienen que estar en el mismo sitio: en local sí (`localhost` con puertos distintos); en producción, subdominios del mismo dominio o un proxy;
+    - el origen del front debe estar en `CORS_ORIGINS`;
+    - el JWT trae `sub`, `email` y `permissions` (no el nombre ni los roles): sirve para mostrar u ocultar botones, y el backend igual valida;
+    - errores con `{ success: false, message, code }` y, en el 422, `errors: [{ field, message }]` para marcar cada campo; el `message` está escrito para el usuario final, y conviene mostrar el `X-Request-Id`;
+    - las fechas vienen como `YYYY-MM-DD`, sin pasarlas por `new Date()`, que las corre un día en Lima;
+    - en un `PATCH`, solo los campos editados; sin permiso, los campos sensibles no vienen en la respuesta;
+    - antes de anular, el front pide confirmación (D15 de US-034).
 
 ---
 
@@ -510,4 +562,4 @@ Carpetas de Postman (`docs/postman/Kontrak-API.postman_collection.json`):
 - 14: Divisiones (US-034, 33 requests, 60 aserciones)
 - 15: Cese (US-022, 21 requests, 39 aserciones)
 
-Corrida completa con newman (todas menos la 7): 279 requests y 566 aserciones en verde. Las carpetas 1 y 7 se corren aparte (12 requests y 12 aserciones), porque la 7 cierra las sesiones de HR_ANALYST.
+Corrida completa con newman (todas menos la 7): 279 requests y 566 aserciones en verde. Las carpetas 1 y 7 se corren aparte (12 requests y 12 aserciones), porque la 7 cierra las sesiones de HR_ANALYST. Con los datos de demostración cargados (seed, `dev-data` y `demo-data`), los resultados son los mismos.
