@@ -1,7 +1,7 @@
 # Resumen de avance del backend: Kontrak / Apparka HRIS
 
-**Fecha de corte:** 2026-12-12 (US-034 mergeada: PR #60 a #63)
-**Rama de referencia:** `develop` en `c1b1069` (merge del PR #63)
+**Fecha de corte:** 2026-12-20 (US-022 mergeada: PR #65 a #68)
+**Rama de referencia:** `develop` en `facc751` (merge del PR #68)
 **Repositorio:** `kontrak-backend`
 
 Este documento reúne lo que hemos hecho con Claude hasta ahora: historias terminadas, decisiones, convenciones, errores encontrados y lo que sigue. Sirve para retomar el trabajo sin releer las conversaciones.
@@ -64,7 +64,7 @@ export const buildOrganizationRouter = ({ employeeUsage }: OrganizationDeps): Ro
 
 - Con US-034, `employeeUsage` también cumple `IDivisionEmployeesReader` (`findEmployees(ids)` para validar y nombrar al jefe, y `hasEmployeesInDivision(id)` para anular), y `organizationUnits` exporta `findDivisionsManagedBy(employeeId)`, que usa `employees` para no anular a un jefe (y usará US-008b).
 
-- **Lo que exporta para otros módulos:** `buildOrganizationRouter`, `organizationUnits` (sedes, puestos y divisiones por id, también las inactivas y anuladas), `ubigeoExists` y `readEmployer`.
+- **Lo que exporta para otros módulos:** `buildOrganizationRouter`, `organizationUnits` (sedes, puestos y divisiones por id, también las inactivas y anuladas), `organizationEventHandlers` (US-022), `ubigeoExists` y `readEmployer`.
 - Las rutas de cada submódulo son **relativas** (`'/'`, `'/:id'`). El prefijo lo pone `index.ts`.
 - El nombre del parámetro de la ruta (`/:id`) debe ser el mismo que el del schema de Zod (`params: { id }`).
 
@@ -86,6 +86,14 @@ export const buildOrganizationRouter = ({ employeeUsage }: OrganizationDeps): Ro
   private readonly newId: () => string = () => crypto.randomUUID(),
   private readonly clock: () => Date = () => new Date(),
   ```
+
+### Eventos entre módulos (US-022)
+- **Bus en proceso**, en `src/platform/events/event-bus.ts`: **uno por `buildApp`**, no global (los e2e llaman a `buildApp()` muchas veces y las suscripciones se sumarían).
+- Los contratos de los eventos viven en `src/shared/events/integration-events.ts`, para que `auth` y `organization` los usen sin importar `employees`. Quien publica ve solo `IntegrationEventPublisher`.
+- **Se publica después del commit.** La petición espera a los consumidores (comparten el actor y el `correlationId` de la auditoría), pero un consumidor que falla no revierte nada: queda en el log y la petición responde 200.
+- **Sin outbox:** si el proceso se cae entre el commit y el `publish`, el evento se pierde. Las consultas para encontrar efectos pendientes están en `docs/api/events.md`.
+- `employees` arma su router con una fábrica, `buildEmployeesRouter({ events })`, como `organization`.
+- **Regla del puerto del repositorio:** un método va en el puerto de un módulo solo si lo usa un caso de uso de ese mismo módulo. `findEmployeeId` está en la clase `PrismaUserRepository` y no en `IUserRepository`, porque lo usa `employees`; `findByEmployeeId` y `deactivate` sí están en el puerto, porque los usa el consumidor de `auth`.
 
 ### Soft delete y `deletedAt: null`
 Anular pone la fecha en `deleted_at`, sin borrar la fila. Así se conserva el rastro legal y la auditoría, y no se rompen las FK con los contratos. Prisma no oculta los anulados por sí solo.
@@ -272,11 +280,17 @@ Anular pone la fecha en `deleted_at`, sin borrar la fila. Así se conserva el ra
 
 ## 5. Sprint 5 (planificado del 11/01 al 22/01): en curso
 
-Orden en `06`: **US-034** (divisiones con jefe, 3 pts) → **US-008b** (alcance por división, 2 pts) → **US-022** (cese con efectos). Se propuso cambiarlo a **US-034 → US-022 → US-008b**, porque US-008b depende del árbol de jefatura que falta confirmar con RR. HH. (más abajo). El cambio no está confirmado.
+Orden en `06`: **US-034** (divisiones con jefe, 3 pts) → **US-008b** (alcance por división, 2 pts) → **US-022** (cese con efectos). En la práctica se hizo **US-034 → US-022 → US-008b**, porque US-008b depende del árbol de jefatura que falta confirmar con RR. HH. (más abajo).
 
-### US-034 · Divisiones con jefe (PR #60 a #63). DoD 3/4
+| Ticket | Pts | Estado |
+|---|---|---|
+| US-034 · Divisiones con jefe | 3 | ✓ (PR #60 a #63; la casilla del jefe cesado, con US-022) |
+| US-022 · Cese de colaborador | 3 | ✓ salvo la respuesta de RR. HH. sobre ceses con fecha futura (P-01) |
+| US-008b · Alcance por división | 2 | Pendiente de las respuestas de RR. HH. (P-05 a P-12) |
 
-La casilla que falta, «el caso del jefe cesado», se cierra con US-022 (D10). El plan está en `US-034-plan-de-implementacion.md` (entregado en el chat).
+### US-034 · Divisiones con jefe (PR #60 a #63). DoD 4/4
+
+La casilla «el caso del jefe cesado» se cerró con US-022 (D10). El plan está en `US-034-plan-de-implementacion.md` (entregado en el chat).
 
 | PR | Contenido | Estado |
 |---|---|---|
@@ -341,27 +355,82 @@ La casilla que falta, «el caso del jefe cesado», se cierra con US-022 (D10). E
 
 **Postman, carpeta 14** (`14. Organización · divisiones (US-034)`): 33 requests y 60 aserciones. Crea dos colaboradores y dos divisiones por corrida, prueba el jefe, los 403/409/422, un puesto con división, la anulación bloqueada por ese puesto y el 409 al anular a un jefe, y al final lo anula todo. Los colaboradores llevan el apellido materno `POSTMAN`.
 
+### US-022 · Cese de colaborador (PR #65 a #68). DoD 4/5
+
+La casilla que falta es la respuesta de RR. HH. sobre los ceses con fecha futura (P-01 de `docs/preguntas-rrhh.md`); está implementado el «no» por defecto. El plan está en `US-022-plan-de-implementacion.md` y las guías de los PR 1 a 3 en `US-022-PR1-guia.md` a `US-022-PR3-guia.md` (entregados en el chat).
+
+| PR | Contenido | Estado |
+|---|---|---|
+| #65 | El cese sin evento: migración `20261216120000_motivo_de_cese`, `Employee.terminate()`, `TerminateEmployeeUseCase`, `POST /api/employees/:id/termination` y el 403 del `PATCH` a los campos del cese | Mergeado |
+| #66 | La tilde de «Se registró el cese…», que llegó después del merge del #65 | Mergeado |
+| #67 | `platform/events`, el evento `EmployeeTerminated` y el consumidor de `auth` (desactiva la cuenta y revoca las sesiones) | Mergeado |
+| #68 | El consumidor de `organization` (el jefe cesado deja sus divisiones), el arreglo de `env.test.ts` en Windows y la documentación de Claude: `docs/api/employees.md`, `docs/api/events.md`, `docs/api/organization.md` y la carpeta 15 de Postman | Mergeado |
+| `doc/us-022-api` | `docs/preguntas-rrhh.md` y este resumen (Claude) | Por mergear |
+
+**Decisiones (todas confirmadas)**
+
+| | Decisión |
+|---|---|
+| D1 | Ruta propia, `POST /api/employees/:id/termination`, con `colaborador:cesar`; responde 200 con la ficha |
+| D2 | Motivos del art. 16 de la LPCL: `FALLECIMIENTO`, `RENUNCIA`, `TERMINO_CONTRATO_MODAL`, `MUTUO_DISENSO`, `INVALIDEZ_ABSOLUTA_PERMANENTE`, `JUBILACION`, `DESPIDO`, `CAUSA_OBJETIVA`, `NO_SUPERO_PERIODO_PRUEBA` y `OTRO`. `DESPIDO` sin «justa causa»: eso lo decide un juez. Con `OTRO`, el detalle es obligatorio |
+| D3 | Enum `termination_reason`, dos columnas y el CHECK `ck_employees_termination_reason` en una sola dirección: hay motivo solo si está `CESADO` (ya hay cesados sin motivo) |
+| D4 | La fecha no puede ser anterior al ingreso ni posterior a **hoy en Lima** (`todayInLima`, con reloj inyectado) |
+| D5 | Se cesa desde cualquier estado menos `CESADO` (409 con la fecha del cese anterior). El `UPDATE` filtra `status <> 'CESADO'`: de dos ceses a la vez, el segundo da 409 y sale un solo evento |
+| D6 | Nadie registra su propio cese (403). `employees` pregunta a `auth` con `userEmployeeLinks.findEmployeeIdOfUser` |
+| D7 | Auditoría `UPDATE` con los cuatro campos del cese, antes y después |
+| D8 | Bus genérico y tipado, uno por `buildApp`; `publish` usa `allSettled`, nunca lanza, registra cada fallo y entrega el payload congelado |
+| D9 | El contrato del evento vive en `shared/events`. Payload `{ employeeId, terminationDate, reason, occurredAt }`, sin el detalle |
+| D10 | Se publica después del commit; la respuesta espera a los consumidores, pero responde 200 aunque fallen |
+| D11 | Consumidor de `auth`: desactiva la cuenta, marca `tokensRevokedAt`, revoca los refresh tokens y audita `users`, en una transacción. Sin cuenta o ya inactiva, no hace nada. Es la primera auditoría de `auth` |
+| D12 | Consumidor de `organization`: quita al cesado como jefe de sus divisiones vigentes, una fila de auditoría por división, con el `UPDATE` filtrado por el jefe actual |
+| D13 | `terminationReason` lo ve quien lee fichas; `terminationReasonDetail` es sensible (`colaborador:leer_sensible`) |
+| D14 | `buildEmployeesRouter({ events })`: el router de `employees` pasa a ser una fábrica |
+| D15 | El `PATCH` responde 403 a `status`, `terminationDate`, `terminationReason` y `terminationReasonDetail`, con un mensaje para el usuario final que no nombra la ruta: *«El estado y los datos del cese no se editan en la ficha: el cese se registra aparte»* |
+
+**Cómo quedó**
+- `src/shared/utils/lima-date.ts` (`todayInLima`, con `Intl` y `America/Lima`), los errores del dominio (`EmployeeAlreadyTerminatedError` 409, `FutureTerminationDateError` 422, `SelfTerminationError` 403) y `terminationReasonDetail` en `SENSITIVE_READ_FIELDS`.
+- `auth`: `IUserRepository.findByEmployeeId` y `deactivate`, `DeactivateEmployeeUserUseCase` y `authEventHandlers`. `organization`: `findManagedBy` y `clearManager` pasaron a `IDivisionRepository`, `ClearTerminatedManagerUseCase` y `organizationEventHandlers`. `app.ts` suscribe los dos como `auth.deactivateEmployeeUser` y `organization.clearTerminatedManager`.
+- Prueba manual del PR #67: el token de un EMPLOYEE respondía 403 en una ruta de RR. HH.; después del cese, 401 *«La sesión fue cerrada. Inicia sesión nuevamente»*, y el login, 403 *«La cuenta está desactivada»*. Las filas de auditoría de `employees` y `users` comparten el `correlation_id`.
+- Tests nuevos: `event-bus.test.ts`, `lima-date.test.ts`, `terminate-employee.use-case.test.ts`, `deactivate-employee-user.use-case.test.ts`, `clear-terminated-manager.use-case.test.ts`, los de `terminate` en la entidad y los repositorios, y `tests/e2e/employees-termination.e2e.test.ts` (DNIs y apellido propios del archivo).
+
+**Lo que encontró la revisión** (todo corregido):
+1. PR #65: el mensaje de éxito quedó sin tilde, y para que pasara el e2e se cambió el test en vez del controlador. El arreglo llegó a la rama después del merge, así que hizo falta el PR #66.
+2. PR #65 y #67: faltaban saltos de línea finales y comas de Prettier.
+3. PR #67: `IntegrationEventPublisher` estaba declarado dos veces. Con `interface`, TypeScript fusiona las dos declaraciones y no avisa; se quitó en el PR #68.
+4. PR #68: `clearManager` hacía `cleared = 1` en vez de `cleared += 1`. El test del repositorio usaba una sola división y no lo veía; ahora usa dos y espera 2.
+5. `src/platform/config/env.test.ts` fallaba en Windows: una variable de entorno con valor vacío no llega al proceso hijo, y `dotenv` la completaba desde el `.env`. El test ahora apunta `DOTENV_CONFIG_PATH` a un archivo que no existe y borra la variable cuando prueba que falta.
+6. Un e2e de concurrencia de Claude, con `Promise.all`, seguía en verde aunque se quitara el filtro `status <> 'CESADO'`. Se reemplazó por uno determinista que reproduce la lectura vieja.
+
+**Lecciones**
+- Los mensajes de error los lee una persona de RR. HH. en el front: no nombran rutas ni detalles técnicos.
+- Si un test falla por un texto, primero ver cuál de los dos está mal; el test suele ser la especificación.
+- Después del merge, un commit nuevo en la rama no llega a `develop`: hace falta otro PR.
+- Un contador probado con un solo elemento no distingue `=` de `+=`: probar con dos.
+- Las carreras se prueban reproduciendo el orden a mano, no con `Promise.all`, que casi siempre termina en el mismo orden.
+- Para matar el servidor de desarrollo: `pkill -f "src/index.ts"`. Con `"tsx src/index.ts"` queda vivo el proceso hijo, que sigue escuchando en el 3000.
+
+**Postman, carpeta 15** (`15. Colaboradores · cese (US-022)`): 21 requests y 39 aserciones. Crea un colaborador, un jefe y una división con códigos únicos por corrida; prueba los 401, 403, 404, 409 y 422, el cese con el detalle recortado, que HR_ANALYST ve el motivo sin el detalle, el cese del jefe con la división que queda sin jefe y el 422 al volver a asignarlo, y al final lo anula todo. Las fechas se calculan en hora de Lima.
+
+### Preguntas para RR. HH.
+
+Desde US-022 están en `docs/preguntas-rrhh.md`, numeradas (P-01, P-02…), con una sección de pendientes y una tabla de respondidas. Las que surjan al desarrollar se agregan ahí, no en este resumen.
+
 ### Árbol de jefatura (pendiente de RR. HH.)
 
 RR. HH. de Apparka confirmó que cada playa tiene su **administrador** y que hay un **jefe de los administradores**. Los rangos del árbol son: supervisor operativo, administrador, jefe de negocio y subgerentes.
 
 - El backlog aprobado (`01` §2) define al `MANAGER` como *«Jefe de Área / Supervisor… scoped a su división»*. Eso cubre una parte del árbol, pero no al administrador de playa.
 - **Recomendación (modelo B, «jefatura por estructura»):** cada playa (sede) con su administrador; las playas dentro de una división (el negocio) con su jefe de negocio; y divisiones dentro de otras (la subgerencia). El jefe de un colaborador se deduce de su sede, que ya está en su ficha. Requiere la división padre (hay un `parentId` comentado en `schema.prisma`) y, en `branches`, el administrador y la división.
-- **Preguntas pendientes para RR. HH.:**
-  1. el orden exacto del árbol y dónde está el supervisor operativo;
-  2. de qué playas es jefe un jefe de negocio, y si cada playa pertenece a un solo negocio;
-  3. si un administrador puede tener varias playas, o una playa varios administradores;
-  4. cuántos subgerentes hay y de qué área es cada uno;
-  5. si el personal de oficina entra en este árbol;
-  6. qué ve y qué aprueba cada nivel.
+- **Preguntas pendientes para RR. HH.:** P-05 a P-10 de `docs/preguntas-rrhh.md` (el orden del árbol, las playas de cada jefe de negocio, administradores y playas, subgerentes, personal de oficina, qué ve y qué aprueba cada nivel). Con US-022 se sumaron P-11 (si una división puede tener más de un jefe, por ejemplo en un relevo) y P-12 (quién aprueba en una división sin jefe).
 - **No frena los PR 1 a 3 de US-034**: todo lo nuevo se agregaría encima, con columnas opcionales. **Sí frena US-008b** y las aprobaciones de la Etapa 4.
 - Es parte de la pregunta abierta n.º 8 de `01` §7 (catálogo real de sedes y divisiones). El seed solo tiene `ESTACIONAMIENTOS`, que es provisional.
 
 ### Lo que sigue
 
-- **Siguiente historia:** US-022 (cese), si se confirma el cambio de orden; si no, US-008b, que necesita antes las respuestas de RR. HH. sobre el árbol de jefatura. Las notas técnicas de US-034 quedaron anotadas en US-022 y US-008b en `06`.
+- **Llevar a RR. HH.** `docs/preguntas-rrhh.md`. Sus respuestas destraban US-008b (P-05 a P-12) y la última casilla de US-022 (P-01).
+- **Siguiente historia:** US-008b, si RR. HH. ya respondió; si no, adelantar algo del Sprint 6 o de la bolsa de opcionales (US-087, cuentas de usuario, ya se puede empezar).
 - **Chore de paginación**, ya se puede hacer: agregar `hasNextPage` y `hasPreviousPage` en `ApiResponse.paginated` (`src/shared/utils/api-response.ts`), que también calcularía `totalPages`, y quitar esa cuenta de los 4 controladores. Toca las aserciones e2e y de Postman que comparan `pagination` completo y los ejemplos de `docs/api`. No rompe el front: solo agrega campos.
-- **US-022** usará `users.employee_id` para desactivar la cuenta del cesado, y dejará sin jefe la división que dirigía (D10).
+- **Limpieza:** borrar las ramas remotas ya mergeadas (`doc/us-034-api`, `doc-task-09-api`, `feature/us-022-cese`, `feature/us-022-jefe-cesado` y, cuando se mergee, `doc/us-022-api`).
 
 ---
 
@@ -401,6 +470,10 @@ Hay una nota técnica en US-087: `auth` no puede importar `employees`, porque `e
 - **¿`existsInBranch` va en `IEmployeeRepository`?** Va en el repositorio de `employees`, porque la tabla es suya, y sale del módulo solo por `employeeAssignments` en `employees/index.ts`.
 - **¿Por qué `loadManagers` y no un JOIN de divisiones con el jefe?** Un JOIN rompe la regla 4: `organization` tendría que conocer la tabla `employees`, la fórmula del nombre y qué es un colaborador `ACTIVO`. Con el puerto son dos consultas por página en vez de una, ambas por clave primaria. Guardar el nombre en `divisions`, pedirlo desde el front o usar una vista también se descartaron.
 - **¿Un HRIS es solo la planilla?** No. La planilla es un módulo que consume lo que registran los demás: colaboradores, contratos, estructura, asistencia y ausencias. El árbol de jefatura es parte de la estructura y sirve para aprobaciones, privacidad, asistencia y reportes; la planilla lo usa solo de forma indirecta (horas extra aprobadas, centros de costo).
+- **¿Un colaborador puede tener dos roles, por ejemplo EMPLOYEE y HR_ANALYST?** Sí: `user_roles` es de muchos a muchos y los permisos efectivos son la unión (§3). Lo que no puede tener es dos cuentas: una cuenta por colaborador (`users.employee_id`).
+- **¿Por qué `findEmployeeId` no está en `IUserRepository`?** Porque lo usa `employees`, no un caso de uso de `auth`. Sale del módulo por `userEmployeeLinks` en `auth/index.ts`, como `employeeAssignments` en `employees`.
+- **¿Una división puede tener dos jefes durante un relevo?** Hoy no: `divisions.manager_employee_id` es uno solo. El relevo se hace en orden: primero el `PATCH` con el jefe nuevo y después el cese del anterior. Si RR. HH. lo necesita (P-11), la opción es una tabla de jefaturas con vigencia (`division_managers`), a evaluar con US-008b.
+- **¿Qué decisiones de US-022 dependen de la ley peruana o de RR. HH.?** D2 (motivos del art. 16 de la LPCL), D4 (fecha futura, P-01), parte de D5 (reingreso, P-04) y D13 (qué es sensible). El resto son decisiones técnicas. La baja en el T-Registro se presenta hasta el día hábil siguiente al cese; la exportación queda para después.
 - **¿`nextPage` y `previousPage` en los listados?** No hacen falta: `page` y `totalPages` ya alcanzan. Si se agregan, mejor como booleanos (`hasNextPage`, `hasPreviousPage`) y en un solo lugar, `ApiResponse.paginated`, en un PR aparte (ver «Lo que sigue» en §5).
 - **El seed:**
   - no corre solo: se ejecuta con `pnpm prisma db seed`, y `migrate deploy` no lo llama;
@@ -423,10 +496,10 @@ Hay una nota técnica en US-087: `auth` no puede importar `employees`, porque `e
 
 ## 9. Pruebas de referencia
 
-| Suite | Antes de US-034 (`05de562`) | `develop` tras US-034 (`c1b1069`) |
-|---|---|---|
-| Unitarios (`pnpm test`) | 42 archivos, 349 tests | 48 archivos, 411 tests |
-| e2e (`pnpm test:e2e`) | 19 archivos, 274 tests | 22 archivos, 342 tests |
+| Suite | Antes de US-034 (`05de562`) | Tras US-034 (`c1b1069`) | Tras US-022 (`facc751`) |
+|---|---|---|---|
+| Unitarios (`pnpm test`) | 42 archivos, 349 tests | 48 archivos, 411 tests | 54 archivos, 463 tests |
+| e2e (`pnpm test:e2e`) | 19 archivos, 274 tests | 22 archivos, 342 tests | 23 archivos, 384 tests |
 
 Carpetas de Postman (`docs/postman/Kontrak-API.postman_collection.json`):
 - 9: Empleador
@@ -435,5 +508,6 @@ Carpetas de Postman (`docs/postman/Kontrak-API.postman_collection.json`):
 - 12: Puestos (25 requests, 57 aserciones)
 - 13: Colaboradores · asignación (TASK-09, 23 requests)
 - 14: Divisiones (US-034, 33 requests, 60 aserciones)
+- 15: Cese (US-022, 21 requests, 39 aserciones)
 
-Corrida completa con newman (todas menos la 7): 258 requests y 527 aserciones en verde. Las carpetas 1 y 7 se corren aparte (12 requests y 12 aserciones), porque la 7 cierra las sesiones de HR_ANALYST.
+Corrida completa con newman (todas menos la 7): 279 requests y 566 aserciones en verde. Las carpetas 1 y 7 se corren aparte (12 requests y 12 aserciones), porque la 7 cierra las sesiones de HR_ANALYST.
