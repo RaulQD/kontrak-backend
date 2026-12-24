@@ -1,57 +1,54 @@
-import express, { Express } from 'express';
-import morgan from 'morgan';
-import cors from 'cors';
-import { errorHandler } from './api/middlewares/error-handle.middleware';
+import { Express } from 'express';
+import { createApp } from './platform/http/create-app';
+import { prisma } from './platform/database/prisma';
+import { createEventBus } from './platform/events/event-bus';
+import { getRequestId } from './platform/http/request-context';
 import { corsConfig } from './config/cors.config';
+import legacyRouter from './api/routes';
+import {
+  authEventHandlers,
+  authRouter,
+  userSessionsRouter,
+} from './modules/auth';
+import { buildEmployeesRouter, employeeAssignments } from './modules/employees';
+import {
+  buildOrganizationRouter,
+  organizationEventHandlers,
+} from './modules/organization';
+import type { IntegrationEvents } from './shared/events/integration-events';
 import { logger } from './shared/utils/logger';
-import router from './api/routes';
 
-export const createApp = async (): Promise<Express> => {
-  const app = express();
-  app.use(morgan('dev'));
-  app.use(express.json());
-  app.use(express.urlencoded({ extended: true }));
-  app.use(cors(corsConfig));
-
-  // Health check - Endpoint raíz
-  logger.info('Registrando ruta GET /');
-  app.get('/', (req, res) => {
-    logger.info({ path: req.path, method: req.method }, 'Ruta GET / alcanzada');
-    res.json({
-      success: true,
-      message: 'Kontrak API - Sistema de Generación de Contratos',
-      version: '1.0.0',
-      status: 'running',
-      timestamp: new Date().toISOString(),
-      endpoints: {
-        uploadExcel: 'POST /api/contracts/upload',
-        health: 'GET /api/health',
-      },
-    });
+export const buildApp = (): Express => {
+  // US-022 (D8): un bus por app. Los consumidores se registran aquí, en la
+  // raíz de composición: quien publica no los conoce.
+  const events = createEventBus<IntegrationEvents>({
+    logger,
+    correlationId: getRequestId,
   });
-  logger.info('Ruta GET / registrada');
+  events.subscribe(
+    'EmployeeTerminated',
+    'auth.deactivateEmployeeUser',
+    authEventHandlers.onEmployeeTerminated,
+  );
+  events.subscribe(
+    'EmployeeTerminated',
+    'organization.clearTerminatedManager',
+    organizationEventHandlers.onEmployeeTerminated,
+  );
 
-  // Rutas de la API (debe ir ANTES del errorHandler)
-  logger.info('Registrando rutas en /api');
-  app.use('/api', router);
-  logger.info('Rutas registradas correctamente en /api');
-
-  // Manejar rutas no encontradas (404) - debe ir ANTES del errorHandler
-  app.use((req, res, _next) => {
-    logger.warn({ path: req.path, method: req.method }, 'Ruta no encontrada');
-    res.status(404).json({
-      success: false,
-      message: 'Ruta no encontrada',
-      path: req.path,
-      method: req.method,
-      availableEndpoints: {
-        root: 'GET /',
-        health: 'GET /api/health',
-        uploadExcel: 'POST /api/contracts/upload',
+  return createApp({
+    corsOptions: corsConfig,
+    checkDatabase: () => prisma.$queryRaw`SELECT 1`,
+    routes: [
+      { path: '/api', router: legacyRouter },
+      { path: '/api/auth', router: authRouter },
+      { path: '/api/users', router: userSessionsRouter },
+      { path: '/api/employees', router: buildEmployeesRouter({ events }) },
+      {
+        path: '/api/organization',
+        // TASK-09 (D10): organization recibe de employees la consulta de uso.
+        router: buildOrganizationRouter({ employeeUsage: employeeAssignments }),
       },
-    });
+    ],
   });
-  app.use(errorHandler);
-
-  return app;
 };
