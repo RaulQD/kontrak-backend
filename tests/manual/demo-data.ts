@@ -225,6 +225,8 @@ const POSITIONS: PositionSeed[] = [
 // cuenta se desactiva; dev-data la vuelve a activar.
 
 const LINKED_USERS = [
+  { email: 'hr-admin@kontrak.local', employee: 'DEMO-011' }, // Lucía Herrera, jefa de Gestión Humana
+  { email: 'hr-analyst@kontrak.local', employee: 'DEMO-012' }, // Karen Sánchez, analista de Gestión Humana
   { email: 'manager@kontrak.local', employee: 'DEMO-025' },
   { email: 'employee@kontrak.local', employee: 'DEMO-026' },
 ] as const;
