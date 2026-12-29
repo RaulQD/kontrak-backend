@@ -30,6 +30,7 @@ describe('DeactivateEmployeeUserUseCase (US-022, D11)', () => {
     findByEmail: vi.fn<IUserRepository['findByEmail']>(),
     findById: vi.fn<IUserRepository['findById']>(),
     save: vi.fn<IUserRepository['save']>(),
+    findAccountLinks: vi.fn<IUserRepository['findAccountLinks']>(),
     findPermissionsByUserId:
       vi.fn<IUserRepository['findPermissionsByUserId']>(),
     findAccessStatus: vi.fn<IUserRepository['findAccessStatus']>(),

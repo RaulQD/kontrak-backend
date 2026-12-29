@@ -19,6 +19,9 @@ const payloadDe = (sub: string): VerifiedAccessPayload => ({
   permissions: [],
   iat: 1_800_000_000,
   exp: 1_800_000_900,
+  roles: [],
+  givenName: null,
+  familyName: null,
 });
 
 describe('authenticateMiddleware: propagación del actor a la auditoría', () => {
@@ -31,6 +34,7 @@ describe('authenticateMiddleware: propagación del actor a la auditoría', () =>
     findByEmail: vi.fn<IUserRepository['findByEmail']>(),
     findById: vi.fn<IUserRepository['findById']>(),
     save: vi.fn<IUserRepository['save']>(),
+    findAccountLinks: vi.fn<IUserRepository['findAccountLinks']>(),
     findPermissionsByUserId:
       vi.fn<IUserRepository['findPermissionsByUserId']>(),
     findAccessStatus: vi.fn<IUserRepository['findAccessStatus']>(),

@@ -3,11 +3,13 @@ import {
   AccountLockedError,
   InvalidCredentialsError,
 } from '../../domain/errors/auth.error';
+import { IEmployeeNameReader } from '../ports/employee-name-reader.port';
 import { IPasswordHasher } from '../ports/password-hasher.port';
 import { IRefreshTokenRepository } from '../ports/refresh-token-repository.port';
 import { IRefreshTokenGenerator } from '../ports/token-generator.port';
 import { ITokenSigner } from '../ports/token-signer.port';
 import { IUserRepository } from '../ports/user.repository.port';
+import { loadUserProfile } from './load-user-profile.use-case';
 
 export interface LoginInput {
   email: string;
@@ -30,6 +32,7 @@ export interface AuthTokenConfig {
 export class LoginUseCase {
   constructor(
     private readonly userRepo: IUserRepository,
+    private readonly employeeNames: IEmployeeNameReader,
     private readonly refreshRepo: IRefreshTokenRepository,
     private readonly hasher: IPasswordHasher,
     private readonly signer: ITokenSigner,
@@ -64,9 +67,12 @@ export class LoginUseCase {
     user.registerSuccessfulLogin();
     await this.userRepo.save(user);
 
-    const permissions = await this.userRepo.findPermissionsByUserId(user.id);
+    const [permissions, profile] = await Promise.all([
+      this.userRepo.findPermissionsByUserId(user.id),
+      loadUserProfile(this.userRepo, this.employeeNames, user.id),
+    ]);
     const accessToken = this.signer.signAccess(
-      { sub: user.id, email: user.email, permissions },
+      { sub: user.id, email: user.email, permissions, ...profile },
       this.config.accessTtlSeconds,
     );
     const refreshPlain = this.refreshGen.generate();

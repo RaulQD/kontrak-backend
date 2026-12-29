@@ -32,6 +32,9 @@ desactivación cortan también los access tokens vivos, sin esperar a su `exp`.
   "sub": "876cfc6c-...",          // user_id
   "email": "usuario@empresa.com",
   "permissions": ["colaborador:leer", "contrato:crear", "..."],
+  "roles": ["HR_ANALYST"],         // códigos de los roles de la cuenta
+  "givenName": "ANA LUCIA",        // nombres del colaborador, o null
+  "familyName": "TORRES",          // apellido paterno del colaborador, o null
   "iat": 1754850000,               // emisión, en segundos: se compara con tokens_revoked_at
   "exp": 1754850900                // iat + 900s
 }
@@ -42,6 +45,34 @@ Los permisos se resuelven en el login/refresh desde las tablas RBAC
 `requirePermission` (US-008). Un cambio de permisos se refleja en el siguiente
 login o refresh (máximo 15 minutos); para aplicarlo de inmediato, cerrar las
 sesiones del usuario con `DELETE /api/users/:id/sessions`.
+
+### Roles y nombre
+
+`roles`, `givenName` y `familyName` son para que el front muestre quién inició
+sesión, sin otra petición. **No autorizan nada:** el backend decide solo con
+`permissions`.
+
+| Campo | De dónde sale | Si no hay dato |
+| --- | --- | --- |
+| `roles` | `user_roles → roles.name`. Una cuenta puede tener varios | `[]` |
+| `givenName` | `employees.first_names` del colaborador vinculado (`users.employee_id`) | `null` |
+| `familyName` | `employees.last_name_father` del mismo colaborador | `null` |
+
+- **Cuentas sin colaborador** (por ejemplo, la del administrador inicial): los
+  dos nombres van en `null`. El front puede mostrar el correo en su lugar.
+- **El login y el refresh los leen de nuevo**, los dos con `loadUserProfile`. Un
+  cambio de nombre o de rol se ve en el siguiente login o refresh.
+- **El token va firmado, no cifrado:** quien lo tenga puede leer su contenido.
+  Por eso no lleva el documento, el sueldo ni otros datos sensibles.
+- **Al decodificarlo en el front**, usar `jwt-decode` o `jose`. `atob` solo no
+  interpreta UTF-8 y rompe la Ñ y las tildes.
+
+**Quién lee el nombre:** la tabla `employees` es del módulo `employees`, así que
+`auth` no la consulta. Lee solo `users.employee_id`
+(`IUserRepository.findAccountLinks`) y pide el nombre por el puerto
+`IEmployeeNameReader`. Lo cumple `employeeNames`, exportado por `employees`, y lo
+conecta `src/app.ts` con `buildAuthRouter({ employeeNames })`: `employees` ya
+importa `auth`, y al revés se formaría un ciclo.
 
 ## 3. Rotación y familias de tokens
 
@@ -110,7 +141,8 @@ cambia `SALT_ROUNDS`, hay que regenerar `DUMMY_HASH` con el costo nuevo.
 ### POST /api/auth/refresh
 
 Lee la cookie `refresh_token` (no requiere Bearer). Devuelve el mismo shape que
-login y rota la cookie. 401 si el token no existe, está revocado, expiró o el
+login y rota la cookie. El access token nuevo trae los permisos, los roles y el
+nombre leídos en ese momento (§2). 401 si el token no existe, está revocado, expiró o el
 usuario ya no está activo (en ese último caso también revoca la familia).
 
 ### POST /api/auth/logout
@@ -156,7 +188,7 @@ antes.
 
 `src/modules/auth/presentation/middlewares/authenticate.middleware.ts` extrae el
 Bearer token y delega en `VerifyAccessUseCase`
-(`src/modules/auth/application/verify-access.use-case.ts`):
+(`src/modules/auth/application/use-case/verify-access.use-case.ts`):
 
 1. Verifica la firma y la expiración del JWT (`ITokenSigner.verifyAccess`).
 2. Lee por clave primaria `is_active` y `tokens_revoked_at` del usuario
@@ -169,6 +201,8 @@ Si pasa, expone la identidad al resto de la app:
 ```ts
 req.auth = { userId, email, permissions };
 ```
+
+`roles`, `givenName` y `familyName` no pasan a `req.auth`: el backend no los usa.
 
 | Motivo del 401 | Error |
 | --- | --- |
@@ -208,7 +242,7 @@ pnpm test:e2e    # Supertest contra la BD de tests
 
 | Archivo e2e | Cubre |
 | --- | --- |
-| `tests/e2e/auth.e2e.test.ts` | US-007: login, refresh con rotación y reuso, logout, `DELETE` sin token o sin permiso |
+| `tests/e2e/auth.e2e.test.ts` | US-007: login, refresh con rotación y reuso, que el refresh conserve los roles y el nombre, logout, `DELETE` sin token o sin permiso |
 | `tests/e2e/rbac.e2e.test.ts` | US-008: permisos en el token y `requirePermission` |
 | `tests/e2e/auth-revocation.e2e.test.ts` | TASK-08: tiempo de login con email inexistente, revocación inmediata, usuario desactivado o eliminado |
 
@@ -222,7 +256,7 @@ nombre termine en `_test`; sin la variable usan `localhost:5433/kontrak_test`.
   su access token sigue valiendo hasta su `exp` (máximo 15 min). No se usa
   `tokens_revoked_at` porque cerraría las sesiones de todos los dispositivos
   del usuario.
-- **Cambios de permisos:** llegan en el siguiente login o refresh (máximo
-  15 min), salvo que se cierren las sesiones del usuario (§2).
+- **Cambios de permisos, de rol o de nombre:** llegan en el siguiente login o
+  refresh (máximo 15 min), salvo que se cierren las sesiones del usuario (§2).
 - **Ventana de menos de 1 s** tras una revocación, en la que un login nuevo
   también se rechaza (§5).

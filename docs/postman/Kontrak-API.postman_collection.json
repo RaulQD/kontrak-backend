@@ -455,7 +455,8 @@
                   "language": "json"
                 }
               }
-            }
+            },
+            "description": "El access token trae `sub`, `email`, `permissions`, `roles`, `givenName` y `familyName`. Los dos últimos salen del colaborador vinculado a la cuenta (`users.employee_id`) y van en null si no hay ninguno."
           },
           "event": [
             {
@@ -466,6 +467,19 @@
                   "pm.test('responde 200 con accessToken', () => {",
                   "  pm.response.to.have.status(200);",
                   "  pm.expect(pm.response.json().data.accessToken).to.be.a('string');",
+                  "});",
+                  "pm.test('el token trae el rol y el nombre del colaborador', () => {",
+                  "  // El payload del JWT va en base64url, sin cifrar.",
+                  "  const atob = require('atob');",
+                  "  const b64 = pm.response.json().data.accessToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');",
+                  "  const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);",
+                  "  const payload = JSON.parse(atob(padded));",
+                  "  pm.expect(payload.roles).to.include('HR_ADMIN');",
+                  "  // null si la cuenta no tiene un colaborador vinculado (demo-data.ts vincula MANAGER y EMPLOYEE).",
+                  "  ['givenName', 'familyName'].forEach((campo) => {",
+                  "    pm.expect(payload).to.have.property(campo);",
+                  "    if (payload[campo] !== null) pm.expect(payload[campo]).to.be.a('string');",
+                  "  });",
                   "});",
                   "if (pm.response.code === 200) {",
                   "  const token = pm.response.json().data.accessToken;",
@@ -498,7 +512,8 @@
                   "language": "json"
                 }
               }
-            }
+            },
+            "description": "El access token trae `sub`, `email`, `permissions`, `roles`, `givenName` y `familyName`. Los dos últimos salen del colaborador vinculado a la cuenta (`users.employee_id`) y van en null si no hay ninguno."
           },
           "event": [
             {
@@ -509,6 +524,19 @@
                   "pm.test('responde 200 con accessToken', () => {",
                   "  pm.response.to.have.status(200);",
                   "  pm.expect(pm.response.json().data.accessToken).to.be.a('string');",
+                  "});",
+                  "pm.test('el token trae el rol y el nombre del colaborador', () => {",
+                  "  // El payload del JWT va en base64url, sin cifrar.",
+                  "  const atob = require('atob');",
+                  "  const b64 = pm.response.json().data.accessToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');",
+                  "  const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);",
+                  "  const payload = JSON.parse(atob(padded));",
+                  "  pm.expect(payload.roles).to.include('HR_ANALYST');",
+                  "  // null si la cuenta no tiene un colaborador vinculado (demo-data.ts vincula MANAGER y EMPLOYEE).",
+                  "  ['givenName', 'familyName'].forEach((campo) => {",
+                  "    pm.expect(payload).to.have.property(campo);",
+                  "    if (payload[campo] !== null) pm.expect(payload[campo]).to.be.a('string');",
+                  "  });",
                   "});",
                   "if (pm.response.code === 200) {",
                   "  const token = pm.response.json().data.accessToken;",
@@ -546,7 +574,8 @@
                   "language": "json"
                 }
               }
-            }
+            },
+            "description": "El access token trae `sub`, `email`, `permissions`, `roles`, `givenName` y `familyName`. Los dos últimos salen del colaborador vinculado a la cuenta (`users.employee_id`) y van en null si no hay ninguno."
           },
           "event": [
             {
@@ -557,6 +586,19 @@
                   "pm.test('responde 200 con accessToken', () => {",
                   "  pm.response.to.have.status(200);",
                   "  pm.expect(pm.response.json().data.accessToken).to.be.a('string');",
+                  "});",
+                  "pm.test('el token trae el rol y el nombre del colaborador', () => {",
+                  "  // El payload del JWT va en base64url, sin cifrar.",
+                  "  const atob = require('atob');",
+                  "  const b64 = pm.response.json().data.accessToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');",
+                  "  const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);",
+                  "  const payload = JSON.parse(atob(padded));",
+                  "  pm.expect(payload.roles).to.include('MANAGER');",
+                  "  // null si la cuenta no tiene un colaborador vinculado (demo-data.ts vincula MANAGER y EMPLOYEE).",
+                  "  ['givenName', 'familyName'].forEach((campo) => {",
+                  "    pm.expect(payload).to.have.property(campo);",
+                  "    if (payload[campo] !== null) pm.expect(payload[campo]).to.be.a('string');",
+                  "  });",
                   "});",
                   "if (pm.response.code === 200) {",
                   "  const token = pm.response.json().data.accessToken;",
@@ -589,7 +631,8 @@
                   "language": "json"
                 }
               }
-            }
+            },
+            "description": "El access token trae `sub`, `email`, `permissions`, `roles`, `givenName` y `familyName`. Los dos últimos salen del colaborador vinculado a la cuenta (`users.employee_id`) y van en null si no hay ninguno."
           },
           "event": [
             {
@@ -600,6 +643,19 @@
                   "pm.test('responde 200 con accessToken', () => {",
                   "  pm.response.to.have.status(200);",
                   "  pm.expect(pm.response.json().data.accessToken).to.be.a('string');",
+                  "});",
+                  "pm.test('el token trae el rol y el nombre del colaborador', () => {",
+                  "  // El payload del JWT va en base64url, sin cifrar.",
+                  "  const atob = require('atob');",
+                  "  const b64 = pm.response.json().data.accessToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');",
+                  "  const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);",
+                  "  const payload = JSON.parse(atob(padded));",
+                  "  pm.expect(payload.roles).to.include('EMPLOYEE');",
+                  "  // null si la cuenta no tiene un colaborador vinculado (demo-data.ts vincula MANAGER y EMPLOYEE).",
+                  "  ['givenName', 'familyName'].forEach((campo) => {",
+                  "    pm.expect(payload).to.have.property(campo);",
+                  "    if (payload[campo] !== null) pm.expect(payload[campo]).to.be.a('string');",
+                  "  });",
                   "});",
                   "if (pm.response.code === 200) {",
                   "  const token = pm.response.json().data.accessToken;",
@@ -692,7 +748,7 @@
             "auth": {
               "type": "noauth"
             },
-            "description": "Postman guarda la cookie refresh_token del login y la envía aquí sola."
+            "description": "Postman guarda la cookie refresh_token del login y la envía aquí sola. Renueva también el access token, con el rol y el nombre: el último login de la carpeta es el de EMPLOYEE."
           },
           "event": [
             {
@@ -700,7 +756,20 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('responde 200', () => pm.response.to.have.status(200));"
+                  "pm.test('responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('el token trae el rol y el nombre del colaborador', () => {",
+                  "  // El payload del JWT va en base64url, sin cifrar.",
+                  "  const atob = require('atob');",
+                  "  const b64 = pm.response.json().data.accessToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');",
+                  "  const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);",
+                  "  const payload = JSON.parse(atob(padded));",
+                  "  pm.expect(payload.roles).to.include('EMPLOYEE');",
+                  "  // null si la cuenta no tiene un colaborador vinculado (demo-data.ts vincula MANAGER y EMPLOYEE).",
+                  "  ['givenName', 'familyName'].forEach((campo) => {",
+                  "    pm.expect(payload).to.have.property(campo);",
+                  "    if (payload[campo] !== null) pm.expect(payload[campo]).to.be.a('string');",
+                  "  });",
+                  "});"
                 ]
               }
             }
