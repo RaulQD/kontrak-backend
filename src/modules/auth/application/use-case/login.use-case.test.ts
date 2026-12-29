@@ -27,6 +27,7 @@ describe('LoginUseCase: anti-enumeración por tiempo', () => {
     findByEmail: vi.fn<IUserRepository['findByEmail']>(),
     findById: vi.fn<IUserRepository['findById']>(),
     save: vi.fn<IUserRepository['save']>(),
+    findAccountLinks: vi.fn<IUserRepository['findAccountLinks']>(),
     findPermissionsByUserId:
       vi.fn<IUserRepository['findPermissionsByUserId']>(),
     findAccessStatus: vi.fn<IUserRepository['findAccessStatus']>(),
@@ -61,6 +62,7 @@ describe('LoginUseCase: anti-enumeración por tiempo', () => {
 
   const useCase = new LoginUseCase(
     userRepo,
+    { findName: vi.fn() },
     refreshRepo,
     hasher,
     signer,

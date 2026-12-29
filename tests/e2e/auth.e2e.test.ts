@@ -97,6 +97,18 @@ describe('US-007: autenticación JWT + refresh token', () => {
   });
 
   describe('POST /api/auth/refresh', () => {
+    it('el refresh conserva los roles y el nombre', async () => {
+      const res = await login().expect(200);
+      const refreshed = await request(app)
+        .post('/api/auth/refresh')
+        .set('Cookie', res.headers['set-cookie'])
+        .expect(200);
+      expect(decodePayload(refreshed.body.data.accessToken)).toMatchObject({
+        roles: [],
+        givenName: null,
+        familyName: null,
+      });
+    });
     it('200 rota el token: el viejo queda revocado y enlazado al nuevo (Escenario 3)', async () => {
       const res = await login().expect(200);
       const cookie = res.headers['set-cookie'];

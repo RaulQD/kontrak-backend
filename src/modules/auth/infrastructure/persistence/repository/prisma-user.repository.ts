@@ -3,7 +3,7 @@ import { writeAudit } from '../../../../../platform/audit/audit-writer';
 import { AuditEntry } from '../../../../../shared/audit/audit-entry';
 import { IUserRepository } from '../../../application/ports/user.repository.port';
 import { User } from '../../../domain/entities/user.entity';
-import { UserAccessStatus } from '../../../domain/types';
+import { AccountLinks, UserAccessStatus } from '../../../domain/types';
 import { UserMapper } from '../mappers/user.mapper';
 
 export class PrismaUserRepository implements IUserRepository {
@@ -22,7 +22,19 @@ export class PrismaUserRepository implements IUserRepository {
       data: { tokensRevokedAt: at },
     });
   }
-
+  async findAccountLinks(userId: string): Promise<AccountLinks> {
+    const row = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        employeeId: true,
+        userRoles: { select: { role: { select: { name: true } } } },
+      },
+    });
+    return {
+      roles: row?.userRoles.map(({ role }) => role.name) ?? [],
+      employeeId: row?.employeeId ?? null,
+    };
+  }
   async findPermissionsByUserId(userId: string): Promise<string[]> {
     const rows = await this.prisma.permission.findMany({
       where: {

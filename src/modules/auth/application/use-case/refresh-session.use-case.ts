@@ -1,9 +1,11 @@
 import { RefreshToken } from '../../domain/entities/refresh-token.entity';
 import { InvalidRefreshTokenError } from '../../domain/errors/auth.error';
+import { IEmployeeNameReader } from '../ports/employee-name-reader.port';
 import { IRefreshTokenRepository } from '../ports/refresh-token-repository.port';
 import { IRefreshTokenGenerator } from '../ports/token-generator.port';
 import { ITokenSigner } from '../ports/token-signer.port';
 import { IUserRepository } from '../ports/user.repository.port';
+import { loadUserProfile } from './load-user-profile.use-case';
 import { AuthTokenConfig } from './login.use-case';
 
 export interface RefreshInput {
@@ -20,6 +22,7 @@ export interface RefreshOutput {
 export class RefreshSessionUseCase {
   constructor(
     private readonly userRepo: IUserRepository,
+    private readonly employeeNames: IEmployeeNameReader,
     private readonly refreshRepo: IRefreshTokenRepository,
     private readonly signer: ITokenSigner,
     private readonly refreshGen: IRefreshTokenGenerator,
@@ -61,13 +64,12 @@ export class RefreshSessionUseCase {
     await this.refreshRepo.save(newToken);
     await this.refreshRepo.markReplaced(stored.id, newToken.id);
 
-    const permissions = await this.userRepo.findPermissionsByUserId(user.id);
+    const [permissions, profile] = await Promise.all([
+      this.userRepo.findPermissionsByUserId(user.id),
+      loadUserProfile(this.userRepo, this.employeeNames, user.id),
+    ]);
     const accessToken = this.signer.signAccess(
-      {
-        sub: user.id,
-        email: user.email,
-        permissions,
-      },
+      { sub: user.id, email: user.email, permissions, ...profile },
       this.config.accessTtlSeconds,
     );
     return {
