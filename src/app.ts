@@ -7,10 +7,14 @@ import { corsConfig } from './config/cors.config';
 import legacyRouter from './api/routes';
 import {
   authEventHandlers,
-  authRouter,
+  buildAuthRouter,
   userSessionsRouter,
 } from './modules/auth';
-import { buildEmployeesRouter, employeeAssignments } from './modules/employees';
+import {
+  buildEmployeesRouter,
+  employeeAssignments,
+  employeeNames,
+} from './modules/employees';
 import {
   buildOrganizationRouter,
   organizationEventHandlers,
@@ -41,7 +45,7 @@ export const buildApp = (): Express => {
     checkDatabase: () => prisma.$queryRaw`SELECT 1`,
     routes: [
       { path: '/api', router: legacyRouter },
-      { path: '/api/auth', router: authRouter },
+      { path: '/api/auth', router: buildAuthRouter({ employeeNames }) },
       { path: '/api/users', router: userSessionsRouter },
       { path: '/api/employees', router: buildEmployeesRouter({ events }) },
       {

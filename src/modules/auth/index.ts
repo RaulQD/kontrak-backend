@@ -1,6 +1,8 @@
+import type { Router } from 'express';
 import { currentAuditContext } from '../../platform/audit/audit-context';
 import { prisma } from '../../platform/database/prisma';
 import type { EmployeeTerminated } from '../../shared/events/integration-events';
+import type { IEmployeeNameReader } from './application/ports/employee-name-reader.port';
 import { DeactivateEmployeeUserUseCase } from './application/use-case/deactivate-employee-user.use-case';
 import { authenticateMiddleware } from './presentation/middlewares/authenticate.middleware';
 import { DeleteSessionUseCase } from './application/use-case/delete-session.use-case';
@@ -33,33 +35,40 @@ const tokenConfig: AuthTokenConfig = {
   accessTtlSeconds: env.JWT_ACCESS_EXPIRES, // 900
   refreshTtlSeconds: env.JWT_REFRESH_EXPIRES, // 604800 (7 días)
 };
-const loginUserCase = new LoginUseCase(
-  useRepo,
-  refreshRepo,
-  hasher,
-  signer,
-  refreshGen,
-  tokenConfig,
-);
 
-const refreshSessionUseCase = new RefreshSessionUseCase(
-  useRepo,
-  refreshRepo,
-  signer,
-  refreshGen,
-  tokenConfig,
-);
-const logoutUseCase = new LogoutUseCase(refreshRepo, refreshGen);
-const authController = new AuthController(
-  loginUserCase,
-  refreshSessionUseCase,
-  logoutUseCase,
-  tokenConfig.refreshTtlSeconds,
-);
+/** Lo que auth necesita de afuera para armar sus rutas. */
+export interface AuthDeps {
+  employeeNames: IEmployeeNameReader;
+}
+
+/** Arma el router de /api/auth (src/app.ts). */
+export const buildAuthRouter = ({ employeeNames }: AuthDeps): Router =>
+  AuthRouter(
+    new AuthController(
+      new LoginUseCase(
+        useRepo,
+        employeeNames,
+        refreshRepo,
+        hasher,
+        signer,
+        refreshGen,
+        tokenConfig,
+      ),
+      new RefreshSessionUseCase(
+        useRepo,
+        employeeNames,
+        refreshRepo,
+        signer,
+        refreshGen,
+        tokenConfig,
+      ),
+      new LogoutUseCase(refreshRepo, refreshGen),
+      tokenConfig.refreshTtlSeconds,
+    ),
+  );
 
 const deleteSessionUseCase = new DeleteSessionUseCase(useRepo, refreshRepo);
 const userSessionsController = new UserSessionsController(deleteSessionUseCase);
-export const authRouter = AuthRouter(authController);
 export const userSessionsRouter = UserSessionsRouter(
   userSessionsController,
   authenticate,

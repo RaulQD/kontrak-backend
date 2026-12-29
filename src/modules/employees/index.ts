@@ -80,3 +80,11 @@ export const employeeAssignments = {
     employeeRepository.existsInDivision(id),
   findEmployees: (ids: readonly string[]) => employeeRepository.findRefs(ids),
 };
+
+/**
+ * Para auth: el nombre del colaborador en el access token. Cumple
+ * IEmployeeNameReader por tipado estructural, y lo conecta app.ts.
+ */
+export const employeeNames = {
+  findName: (id: string) => employeeRepository.findName(id),
+};

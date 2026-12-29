@@ -247,6 +247,18 @@ export class PrismaEmployeeRepository implements IEmployeeRepository {
     });
     return row !== null;
   }
+
+  /** Para auth: el nombre que va en el access token. */
+  async findName(
+    id: string,
+  ): Promise<{ givenName: string; familyName: string } | null> {
+    const row = await this.prisma.employee.findUnique({
+      where: { id },
+      select: { firstNames: true, lastNameFather: true },
+    });
+    return row && { givenName: row.firstNames, familyName: row.lastNameFather };
+  }
+
   /**
    * Para organization: el jefe de una división, para validarlo y nombrarlo
    * (US-034, D8). Incluye a los anulados: organization decide qué acepta.

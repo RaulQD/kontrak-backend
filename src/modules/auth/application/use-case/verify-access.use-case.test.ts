@@ -17,6 +17,9 @@ const PAYLOAD: VerifiedAccessPayload = {
   permissions: ['usuario:gestionar'],
   iat: IAT,
   exp: IAT + 900,
+  roles: [],
+  givenName: null,
+  familyName: null,
 };
 
 const ACTIVO: UserAccessStatus = { isActive: true, tokensRevokedAt: null };
@@ -34,6 +37,7 @@ describe('VerifyAccessUseCase', () => {
     findByEmail: vi.fn<IUserRepository['findByEmail']>(),
     findById: vi.fn<IUserRepository['findById']>(),
     save: vi.fn<IUserRepository['save']>(),
+    findAccountLinks: vi.fn<IUserRepository['findAccountLinks']>(),
     findPermissionsByUserId:
       vi.fn<IUserRepository['findPermissionsByUserId']>(),
     findAccessStatus: vi.fn<IUserRepository['findAccessStatus']>(),
